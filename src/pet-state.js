@@ -65,7 +65,7 @@ function petSummary(snapshot, localTasks, now = Date.now()) {
   const tasks = (localTasks?.observedAt || 0) > (remote?.observedAt || 0) ? localTasks : remote;
   const taskFresh = tasks?.available === true && Number.isFinite(tasks.observedAt) && now - tasks.observedAt <= 120000;
   const quota = window => Number.isFinite(window?.remainingPercent) && window.remainingPercent >= 0 && window.remainingPercent <= 100
-    ? Math.round(window.remainingPercent) : null;
+    ? Number(window.remainingPercent.toFixed(4)) : null;
   const online = snapshot?.online === true;
   return { online,
     fiveHour: online ? quota(snapshot.data?.windows?.fiveHour) : null,

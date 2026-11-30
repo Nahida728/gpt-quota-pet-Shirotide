@@ -10,6 +10,11 @@ const DEFAULT_BACKUP_INTERVAL_MS = 15 * 60 * 1000;
 const DEFAULT_MAX_BACKUPS = 192;
 const MAX_BACKUP_CANDIDATES = 512;
 const MANUAL_RESET_EVIDENCE_VERSION = 2;
+const STATE_WRITE_ERRORS = new Set(["ENOSPC", "EDQUOT", "EACCES", "EPERM", "EROFS", "EBUSY", "EIO"]);
+
+function isStateWriteError(error) {
+  return STATE_WRITE_ERRORS.has(error?.code);
+}
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -26,14 +31,20 @@ function readJsonObject(filePath) {
   }
 }
 
-function writeFileDurably(filePath, contents, { exclusive = false } = {}) {
+function writeNewFileDurably(filePath, contents) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const handle = fs.openSync(filePath, exclusive ? "wx" : "w", 0o600);
+  const handle = fs.openSync(filePath, "wx", 0o600);
   try {
-    fs.writeFileSync(handle, contents, "utf8");
-    fs.fsyncSync(handle);
-  } finally {
-    fs.closeSync(handle);
+    try {
+      fs.writeFileSync(handle, contents, "utf8");
+      fs.fsyncSync(handle);
+    } finally {
+      fs.closeSync(handle);
+    }
+  } catch (error) {
+    // Only remove files created by this call. An existing archive is immutable.
+    try { fs.unlinkSync(filePath); } catch {}
+    throw error;
   }
 }
 
@@ -43,13 +54,12 @@ function writeJsonAtomically(filePath, value) {
     throw new RangeError("State exceeds the recoverable file size limit");
   }
   const temporary = `${filePath}.tmp-${process.pid}-${crypto.randomUUID()}`;
+  writeNewFileDurably(temporary, contents);
   try {
-    writeFileDurably(temporary, contents, { exclusive: true });
     fs.renameSync(temporary, filePath);
-  } finally {
-    try {
-      if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-    } catch {}
+  } catch (error) {
+    try { fs.unlinkSync(temporary); } catch {}
+    throw error;
   }
 }
 
@@ -511,7 +521,7 @@ class JsonStore {
         const absolute = path.join(this.backupDirectory, entry.name);
         try {
           const stat = fs.statSync(absolute);
-          files.push({ path: absolute, mtimeMs: stat.mtimeMs, size: stat.size });
+          if (stat.size > 0 && stat.size <= MAX_STATE_BYTES) files.push({ path: absolute, mtimeMs: stat.mtimeMs, size: stat.size });
         } catch {}
       }
     } catch {}
@@ -524,7 +534,7 @@ class JsonStore {
         const absolute = path.join(directory, entry.name);
         try {
           const stat = fs.statSync(absolute);
-          files.push({ path: absolute, mtimeMs: stat.mtimeMs, size: stat.size });
+          if (stat.size > 0 && stat.size <= MAX_STATE_BYTES) files.push({ path: absolute, mtimeMs: stat.mtimeMs, size: stat.size });
         } catch {}
       }
     } catch {}
@@ -566,7 +576,13 @@ class JsonStore {
     const primaryChanged = !primary ||
       JSON.stringify(primary) !== JSON.stringify(this.data);
     if (primaryChanged && (primary || validCount)) {
-      writeJsonAtomically(this.filePath, this.data);
+      try {
+        writeJsonAtomically(this.filePath, this.data);
+      } catch (error) {
+        if (!isStateWriteError(error)) throw error;
+        // Keep recovered history available. The next state save retries the primary.
+        console.warn("Recovered quota state could not be written:", error.code);
+      }
     }
   }
 
@@ -592,8 +608,7 @@ class JsonStore {
     const filename = `${String(Math.floor(now)).padStart(16, "0")}-${digest}.json`;
     const destination = path.join(this.backupDirectory, filename);
     try {
-      fs.mkdirSync(this.backupDirectory, { recursive: true });
-      writeFileDurably(destination, contents, { exclusive: true });
+      writeNewFileDurably(destination, contents);
       const stat = fs.statSync(destination);
       this.validatedBackups.set(destination, { mtimeMs: stat.mtimeMs, size: stat.size, valid: true });
       this.lastBackupAt = now;
@@ -672,6 +687,7 @@ module.exports = {
   DEFAULT_MAX_BACKUPS,
   JsonStore,
   createQuotaStateStore,
+  isStateWriteError,
   normalizeTaskPerformanceRecords,
   normalizeConsumedResetHistory,
   quotaHistoryFingerprint,

@@ -90,7 +90,16 @@ async function shutdown() {
     console.log('Portable version/ASAR gate passed');
     const ledger = await inRenderer('window.codexMonitor.readManualUsage()');
     assert.deepEqual(ledger, manualBefore);
+    // Observe a real initial refresh before installing task fixtures. The live
+    // worker may otherwise replace their cards while the modal animation runs.
+    let snapshotReady=false;
+    for(let i=0;i<240;i++){
+      snapshotReady=await inRenderer("Boolean(latestSnapshot) && !isRefreshing && elements.loadingLayer.classList.contains('is-hidden')");
+      if(snapshotReady)break;await delay(250);
+    }
+    assert.ok(snapshotReady,'Initial quota refresh did not finish');
     const presentation = await inRenderer(`(async()=>{
+      unsubscribeSnapshot?.();unsubscribeTasks?.();
       const original={tasks:activeTasks,pending:pendingTasks,available:activeTasksAvailable,language};
       for(const node of document.querySelectorAll('[aria-modal="true"]'))if(!node.hidden){cancelSecondaryModalTransition(node);node.hidden=true;}
       secondaryModalQueue.length=0;setWorkspaceInert(false);
@@ -99,6 +108,7 @@ async function shutdown() {
       const results=[];
       for(const locale of ['zh','en']){
         language=locale;applyLanguage();Workbench.navigate('overview','main',{focus:false});
+        lastStreamingTiming=null;lastMeasuredFirstToken=null;
         const pending={...task,id:'release-pending',outcome:'completed',endedAt:task.startedAt,completedAt:Date.now()-30000};
         renderActiveTasks({available:true,tasks:[task],latestTask:task,pendingTasks:[pending,{...pending,id:'release-other'},{...pending,id:'release-overflow'}],
           lastMeasuredFirstToken:{ms:305000,endedAt:task.startedAt,projectName:pending.projectName}});
@@ -109,6 +119,9 @@ async function shutdown() {
           elements.latestTaskFirstToken.textContent===formatTaskDuration(305)&&
           elements.latestTaskStreamingDuration.textContent===t('taskTimingNotLogged')&&
           elements.latestTaskServiceTier.textContent==='Standard';
+        if(!timing) throw Error(JSON.stringify({locale, first:elements.latestTaskFirstToken.textContent,
+          firstLabel:elements.latestTaskFirstTokenLabel.textContent,stream:elements.latestTaskStreamingDuration.textContent,
+          tier:elements.latestTaskServiceTier.textContent}));
         renderTaskPerformance({...task,telemetry:{...task.telemetry,streamingDurationMs:8400}});
         const recordedDuration=elements.latestTaskStreamingDuration.textContent==='8.4s'&&
           elements.latestTaskStreamingLabel.textContent===t('taskStreamingDuration');
@@ -180,6 +193,21 @@ async function shutdown() {
         await evaluate(`globalThis.__releaseCaptureGate=(async()=>{const load=process.mainModule.require.bind(process.mainModule);const p=load('electron').BrowserWindow.getAllWindows().find(w=>/pet\\/index/.test(w.webContents.getURL()));await p.webContents.executeJavaScript('gptPet.tap()');await new Promise(r=>setTimeout(r,300));const s=await p.webContents.executeJavaScript('gptPet.read()');const a=s.layout.actor,b=s.layout.bubble;const x=Math.floor(Math.min(a.x,b.x)-12),y=Math.floor(Math.min(a.y,b.y)-12),right=Math.ceil(Math.max(a.x+a.width,b.x+b.width)+12),bottom=Math.ceil(Math.max(a.y+a.height,b.y+b.height)+12);const shot=await p.webContents.capturePage({x,y,width:right-x,height:bottom-y},{stayHidden:true,stayAwake:true});load('node:fs').writeFileSync(${JSON.stringify(destination)},shot.toPNG());return true})()`);
       }
     }
+    const speedVisual = await inRenderer(`(()=>{
+      const running=activeTasks, pending=pendingTasks;
+      const fixture={projectName:'Speed check',startedAt:Date.now()/1000-4,elapsedSeconds:4,models:[]};
+      activeTasks=[{...fixture,id:'speed-fast',telemetry:{serviceTier:'Fast'},estimatedCostUsd:2}];
+      pendingTasks=[{...fixture,id:'speed-ultra',outcome:'completed',telemetry:{serviceTier:'UltraFast'},estimatedCostUsd:6}];
+      Workbench.navigate('tasks','all',{focus:false});elements.taskFilter.value='all';renderActiveTaskDetails();
+      const checks=[...elements.activeTaskList.querySelectorAll('.active-task-item')].map(card=>{
+        const badge=card.querySelector('.task-speed-label'),price=card.querySelector('[data-cost-speed]');
+        return {priceLabel:badge.textContent,ink:getComputedStyle(badge).color,priceInk:getComputedStyle(price).color,
+          reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,particles:getComputedStyle(badge,'::after').animationName};});
+      activeTasks=running;pendingTasks=pending;renderActiveTaskDetails();return checks;})()`);
+    assert.deepEqual(speedVisual.map(item=>item.priceLabel),['Fast ×2','UltraFast ×6']);
+    assert.notEqual(speedVisual[0].ink,speedVisual[1].ink);
+    assert.ok(speedVisual.every(item=>item.priceInk===item.ink));
+    assert.ok(speedVisual.every(item=>item.particles===(item.reduced?'none':'tier-spark')));
     assert.equal(await inRenderer('codexMonitor.enterPetMode()'),true);
     const petSqueeze = await inPet(`(async()=>{
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -207,6 +235,20 @@ async function shutdown() {
         settled:Math.abs(released-rest.bubble)<1,clickIntact:switchesToChatter&&bubble.hidden};
     })()`);
     for (const [key, value] of Object.entries(petSqueeze)) assert.equal(value,true,`pet:${key}`);
+    const topmostProbe = (demote) => evaluate(`(()=>{
+      const load=process.mainModule.require.bind(process.mainModule);
+      const pet=load('electron').BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes("/pet/index.html"));
+      const user=load('koffi').load('user32.dll'), hwnd=pet.getNativeWindowHandle().readBigUInt64LE(0);
+      if (${demote}) user.func('bool SetWindowPos(void *, void *, int, int, int, int, uint32_t)')(hwnd,BigInt.asUintN(64,-2n),0,0,0,0,0x213);
+      return Boolean(user.func('long GetWindowLongW(void *, int)')(hwnd,-20)&8);
+    })()`);
+    assert.equal(await topmostProbe(false),true);
+    assert.equal(await topmostProbe(true),false);
+    await delay(350);
+    assert.equal(await topmostProbe(false),true,'Windows demotion should be repaired');
+    await inRenderer('codexMonitor.setPetSettings({alwaysOnTop:false})');
+    await delay(150);
+    assert.equal(await topmostProbe(false),false);
     await shutdown(); child = launch(); await connect();
     let cold;
     for(let i=0;i<100;i++){cold=await evaluate(infoExpression).catch(error=>{if(error.message.includes("Promise was collected"))return null;throw error;});if(cold)break;await delay(100);}

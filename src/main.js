@@ -4,7 +4,7 @@ const path = require("node:path");
 const { QuotaService } = require("./quota-service");
 const { RealtimeSync } = require("./realtime-sync");
 const { MonitorUpdater } = require("./monitor-updater");
-const { JsonStore } = require("./store");
+const { JsonStore, isStateWriteError } = require("./store");
 const { readManualUsage, saveManualUsage, changeManualUsage } = require("./manual-usage-store");
 const { combineTokenUsage } = require("./token-usage");
 const { focusCodexWindow } = require("./codex-window-focus");
@@ -80,7 +80,12 @@ function saveWindowPosition(target = window) {
   windowPositionSaveTimer = null;
   const bounds = target.getNormalBounds();
   if ([bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) {
-    store.set("desktopWindow", { ...bounds, maximized: false });
+    try {
+      store.set("desktopWindow", { ...bounds, maximized: false });
+    } catch (error) {
+      if (!isStateWriteError(error)) throw error;
+      console.warn("Workspace position could not be saved:", error.code);
+    }
   }
 }
 
@@ -441,7 +446,12 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
       : [process.execPath, path.resolve(process.argv[1])];
     applyWindowBranding(target, getWindowIconPath(), getLocalizedAppName(), relaunch);
   });
-  migrateDesktopSettings(store);
+  try {
+    migrateDesktopSettings(store);
+  } catch (error) {
+    if (!isStateWriteError(error)) throw error;
+    console.warn("Desktop settings migration deferred:", error.code);
+  }
   petController = new PetController({ BrowserWindow, Menu, screen, ipcMain, store,
     getLanguage: () => store.get("language", "zh"), getIcon: getWindowIconPath,
     getSnapshot: () => realtimeSync?.latest, getTasks: () => realtimeSync?.latestTasks,
@@ -492,6 +502,15 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     !isAppHidden ? hideAppWindows() : showCurrentMode();
   });
   nativeTheme.on("updated", () => tray?.setImage(createTrayIcon()));
+}).catch(error => {
+  console.error("Monitor startup failed:", error?.code || error?.name || "UNKNOWN");
+  try {
+    dialog.showErrorBox(getLocalizedAppName(), isChinese()
+      ? "白汐启动失败。请检查磁盘可用空间后重试。"
+      : "Shirotide could not start. Check available disk space and try again.");
+  } finally {
+    app.exit(1);
+  }
 });
 
 app.on("second-instance", () => {

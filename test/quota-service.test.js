@@ -75,6 +75,42 @@ test("malformed app-server Reserve data falls back to its independent official b
   service.dispose();
 });
 
+test("a disk-full cache write does not change the observed quota connection", async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "codex-full-disk-service-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  let online = true;
+  const service = new QuotaService({
+    appStatePath: path.join(directory, "state.json"),
+    client: {
+      async readRateLimits() {
+        if (!online) throw new Error("offline");
+        return { rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 2000000000 } } };
+      },
+      dispose() {}
+    },
+    versionDetector: { read: async () => null },
+    subscriptionReader: { read: async () => null },
+    costUsageReader: emptyCostUsageReader,
+    activeTaskReader: emptyActiveTaskReader
+  });
+  t.mock.method(console, "warn", () => {});
+  const set = service.state.set.bind(service.state);
+  t.mock.method(service.state, "set", (key, value, options) => {
+    if (key === "lastSuccessfulAt" || key === "lastClientVersionCheckAt") {
+      throw Object.assign(new Error("Disk is full"), { code: "ENOSPC" });
+    }
+    return set(key, value, options);
+  });
+  const connected = await service.read();
+  assert.equal(connected.online, true);
+  assert.equal(connected.data.windows.fiveHour.remainingPercent, 90);
+  online = false;
+  const disconnected = await service.read();
+  assert.equal(disconnected.online, false);
+  assert.equal(disconnected.errorCode, "NETWORK_ERROR");
+  service.dispose();
+});
+
 test("a brief missing-task scan rebounds without an abnormal notice; goal steps stop safely", async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "codex-task-race-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));

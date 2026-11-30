@@ -114,7 +114,7 @@ function summarizeTaskTelemetry(lines, terminal, cost, partial = false) {
       continue;
     }
     if (record.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
-      appliedTier ??= readServiceTier(record);
+      appliedTier = readServiceTier(record);
       continue;
     }
     const info = tokenUsageInfo(record);

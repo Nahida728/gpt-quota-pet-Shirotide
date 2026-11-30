@@ -157,7 +157,7 @@ const i18n = {
     cropCurrentWindow: "当前窗口",
     cropOriginal: "原图比例",
     useWholeBackground: "使用完整图片",
-    pricingExplain: "单位为美元 / 百万 Token，采用标准文本 API 价格。输入已包含缓存，缓存读取不重复计入 Token。下表显示基础价；逐次请求的长上下文分档和长 TTL 缓存写入以模型费用明细为准。未公开的价格显示 —，不能当作免费。",
+    pricingExplain: "单位为美元 / 百万 Token，采用标准文本 API 价格。输入已包含缓存，缓存读取不重复计入 Token。Fast 调用按基础估价的 2 倍计费，UltraFast 按 6 倍。下表显示基础价；逐次请求的长上下文分档和长 TTL 缓存写入以模型费用明细为准。未公开的价格显示 —，不能当作免费。",
     pricingSummary: "核价日期：{date} · {count} 个模型",
     pricingSearch: "搜索模型或厂商",
     pricingModel: "模型",
@@ -186,7 +186,7 @@ const i18n = {
     taskModelUsage: "输入 {input}（含缓存 {cached}），输出 {output}",
     fullCostScan: "全量扫描全部会话",
     costScanRunning: "正在重扫；剩余 {pending}/{total} 份",
-    costScanRecorded: "历史记录已保留；{count} 份可手动更新",
+    costScanRecorded: "已保留 {count} 份待核对记录，原日志可读后重新统计",
     costScanIdle: "已扫描 {count} 份，包含归档",
     costScanFailed: "扫描暂不可用，可稍后重试",
     modelCostPricingPending: "计价依据待补全",
@@ -207,7 +207,7 @@ const i18n = {
     taskPreviousStreamHint: "上次有记录的任务：{project}（{time}）。",
     taskReasoningTokens: "思考 Tokens",
     taskReasoningIncluded: "其中思考 {tokens} Tokens，已计入输出和平均 TPS",
-    taskTierEvidence: "来自当前回合或 Codex 应用的线程速度设置，不由输出速率推算。",
+    taskTierEvidence: "按调用记录或已应用的回合设置估算。Fast 按标准价的 2 倍，UltraFast 按 6 倍。",
     taskNoFilterMatch: "没有符合筛选条件的任务",
     taskTotalTokens: "总 Tokens",
     taskPeakRate: "峰值 tok/s",
@@ -521,7 +521,7 @@ const i18n = {
     statScopeTaskRunningUnavailable: "当前无法完整读取本机任务状态，因此进行中数量不可用。监测台只接受明确的 task_started 状态，不会根据文件更新时间猜测任务。",
     statScopeTaskPending: "待处理只保存本次监测台运行期间刚完成或中断、且尚未由你确认的任务。关闭监测台后不会恢复这些任务名称或条目；历史总数和结果分类仍以匿名数字永久保存。",
     statScopeTaskDuration: "共识别 {total} 个历史任务，其中 {timed} 个具有可靠时长证据。平均时间与总耗时只使用这 {timed} 个任务，缺少结束时间的旧记录会被排除，避免把日志延迟回放误算为任务耗时；最长耗时还会保留监测台曾实际观察到的更高记录。{truncated}",
-    statScopeTaskCost: "消费数据仅按本机可读取普通与归档会话里的模型 Token 事件和公开标准 API 价格估算，不代表 Codex 订阅实际收费。未定价模型、已删除或无法读取的会话不会计入。{truncated}",
+    statScopeTaskCost: "消费数据仅按本机可读取普通与归档会话里的模型 Token 事件和标准 API 基础价估算，已记录的 Fast 调用按 2 倍、UltraFast 按 6 倍，不代表 Codex 订阅实际收费。未定价模型、已删除或无法读取的会话不会计入。{truncated}",
     statScopeTaskCount: "总任务数只统计本机普通与归档会话中可读取的明确任务生命周期事件。已删除、损坏或无权限读取的会话无法恢复，也不会通过文件更新时间猜测任务。{truncated}",
     statScopeTruncated: "本次历史扫描达到安全上限，显示值仅覆盖已读取部分。",
     statScopeNotTruncated: "本次可见历史文件均已完成扫描。",
@@ -732,7 +732,7 @@ const i18n = {
     cropCurrentWindow: "Current window",
     cropOriginal: "Original ratio",
     useWholeBackground: "Use entire image",
-    pricingExplain: "USD per million Tokens at standard text API rates. Input already includes cache; cache reads are not additional Tokens. This table shows base rates. Per-request context tiers and long-TTL cache writes are described in model cost details. Unpublished rates show — and are not free.",
+    pricingExplain: "USD per million Tokens at standard text API rates. Input already includes cache; cache reads are not additional Tokens. Fast calls use 2× the estimated rate and UltraFast calls use 6×. This table shows base rates. Per-request context tiers and long-TTL cache writes are described in model cost details. Unpublished rates show — and are not free.",
     pricingSummary: "Prices checked {date} · {count} models",
     pricingSearch: "Search model or vendor",
     pricingModel: "Model",
@@ -761,7 +761,7 @@ const i18n = {
     taskModelUsage: "Input {input} (cached {cached}), output {output}",
     fullCostScan: "Rescan all sessions",
     costScanRunning: "Rescanning; {pending}/{total} remaining",
-    costScanRecorded: "History retained; {count} ready for manual update",
+    costScanRecorded: "{count} retained records await verification against readable logs",
     costScanIdle: "{count} sessions recorded, including archives",
     costScanFailed: "Scan unavailable. Please retry later.",
     modelCostPricingPending: "Pricing evidence incomplete",
@@ -782,7 +782,7 @@ const i18n = {
     taskPreviousStreamHint: "Last timed task: {project} ({time}).",
     taskReasoningTokens: "Reasoning tokens",
     taskReasoningIncluded: "Includes {tokens} reasoning tokens in output and average TPS",
-    taskTierEvidence: "From the turn or Codex's applied thread setting, not inferred from token rate.",
+    taskTierEvidence: "Estimated per call from its recorded tier or applied settings. Fast uses 2× standard rates and UltraFast uses 6×.",
     taskNoFilterMatch: "No tasks match these filters",
     taskTotalTokens: "Total tokens",
     taskPeakRate: "Peak tok/s",
@@ -1096,7 +1096,7 @@ const i18n = {
     statScopeTaskRunningUnavailable: "The local task state cannot currently be read completely, so the running count is unavailable. The monitor requires an explicit task_started state and never guesses from file modification time.",
     statScopeTaskPending: "Pending contains only newly completed or interrupted tasks from this monitor session that you have not confirmed. Project names and pending entries are not restored after the monitor exits; anonymous historical totals and outcome counts remain permanently stored.",
     statScopeTaskDuration: "{total} historical tasks were identified, and {timed} have reliable duration evidence. Average and total time use only those {timed} tasks. Older records without an end time are excluded so delayed log replay cannot inflate elapsed time. The longest record also retains a higher value directly observed by the monitor. {truncated}",
-    statScopeTaskCost: "Cost statistics estimate readable model Token events from local and archived sessions using published standard API prices; they are not actual Codex subscription charges. Unpriced models and deleted or unreadable sessions are excluded. {truncated}",
+    statScopeTaskCost: "Cost statistics estimate readable model Token events from local and archived sessions using standard API base prices with 2× for recorded Fast calls and 6× for UltraFast. These are estimated charges. Unpriced models and deleted or unreadable sessions are excluded. {truncated}",
     statScopeTaskCount: "Total tasks counts explicit lifecycle events in readable local and archived sessions. Deleted, corrupt, or inaccessible sessions cannot be recovered, and file modification time is not used to invent tasks. {truncated}",
     statScopeTruncated: "The current history scan reached its safety bound, so the value covers only the scanned portion.",
     statScopeNotTruncated: "All currently visible history files were scanned.",
@@ -1675,11 +1675,11 @@ function renderTaskDetail() {
   const stats=document.createElement("div");stats.className="active-task-item-stats";
   appendActiveTaskStat(stats,t("activeTaskTimeLabel"),formatTaskDuration(active?getTaskElapsedSeconds(task):task.elapsedSeconds));
   stats.querySelector("strong").dataset.detailElapsed = "true";
-  appendActiveTaskStat(stats,t("activeTaskCostLabel"),formatActiveTaskCost(task));
+  appendActiveTaskStat(stats,t("activeTaskCostLabel"),formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
   appendActiveTaskStat(stats,t("taskFirstToken"),formatTaskTiming(task.telemetry?.firstTokenMs));
   appendActiveTaskStat(stats,t(task.telemetry?.streamingDurationKind === "output-span" ? "taskOutputSpan" : "taskStreamingDuration"),
     formatTaskTiming(task.telemetry?.streamingDurationMs));
-  appendActiveTaskStat(stats,t("taskServiceTier"),task.telemetry?.serviceTier || "—");
+  setTaskSpeedLabel(appendActiveTaskStat(stats,t("taskServiceTier"),""), task.telemetry?.serviceTier);
   appendActiveTaskStat(stats,t("taskTotalTokens"),formatTaskTokens(task.telemetry?.totalTokens, task.telemetry?.partial));
   appendActiveTaskStat(stats,t("taskReasoningTokens"),formatTaskTokens(task.telemetry?.reasoningOutputTokens, task.telemetry?.partial));
   content.append(stats,createTaskModelRows(task));
@@ -1740,9 +1740,9 @@ function setQuota(panel, reset, number, progress, used, quotaWindow, unavailable
   reset.textContent = formatDate(quotaWindow.resetsAt);
   reset.title = t("restores", { time: formatResetTime(quotaWindow.resetsAt) });
   reset.setAttribute("aria-label", t("restores", { time: formatDate(quotaWindow.resetsAt, true) }));
-  number.innerHTML = `<span>${quotaWindow.remainingPercent}</span><small>%</small>`;
+  number.innerHTML = `<span>${Number(quotaWindow.remainingPercent.toFixed(4))}</span><small>%</small>`;
   panel.style.setProperty("--quota-progress", `${quotaWindow.remainingPercent}%`);
-  used.textContent = t("used", { value: quotaWindow.usedPercent });
+  used.textContent = t("used", { value: Number(quotaWindow.usedPercent.toFixed(4)) });
 }
 
 function setSignal(status, check, icon, detected, positiveText, negativeText) {
@@ -3275,6 +3275,22 @@ function closeTokenCost() {
   );
 }
 
+function setTaskSpeedLabel(node, tier) {
+  const multiplier = tier === "Fast" ? 2 : tier === "UltraFast" ? 6 : 1;
+  node.textContent = multiplier > 1 ? tier + " ×" + multiplier : tier || "—";
+  if (multiplier > 1) node.dataset.speed = tier;
+  else delete node.dataset.speed;
+}
+
+function appendTaskSpeed(node, task) {
+  const tier = task.telemetry?.serviceTier;
+  if (tier !== "Fast" && tier !== "UltraFast") return;
+  const label = document.createElement("b");
+  label.className = "task-speed-label";
+  setTaskSpeedLabel(label, tier);
+  node.append(label);
+}
+
 function appendActiveTaskStat(container, label, value, elapsedIndex = null) {
   const item = document.createElement("div");
   const caption = document.createElement("span");
@@ -3284,6 +3300,7 @@ function appendActiveTaskStat(container, label, value, elapsedIndex = null) {
   if (elapsedIndex !== null) strong.dataset.taskElapsedIndex = String(elapsedIndex);
   item.append(caption, strong);
   container.append(item);
+  return strong;
 }
 
 function activeTaskIdentity(task) {
@@ -3607,6 +3624,7 @@ function renderActiveTaskPreview() {
     model.textContent = pending
       ? t(pendingTaskStatusKey(task))
       : (modelNames.length ? modelNames.slice(0, 2).join("; ") : "—");
+    appendTaskSpeed(project, task);
     identity.append(project, model);
 
     const elapsed = document.createElement("strong");
@@ -3618,6 +3636,7 @@ function renderActiveTaskPreview() {
 
     const cost = document.createElement("strong");
     cost.className = "active-task-preview-cost";
+    cost.dataset.costSpeed = task.telemetry?.serviceTier || "";
     cost.textContent = formatActiveTaskCost(task);
     row.append(dot, identity, elapsed, cost);
     elements.activeTaskPreviewList.append(row);
@@ -3691,6 +3710,7 @@ function createTaskModelRows(task) {
     name.textContent = model.model;
     const cost = document.createElement("strong");
     cost.className = "task-model-cost";
+    cost.dataset.costSpeed = task.telemetry?.serviceTier || "";
     cost.textContent = Number.isFinite(model.estimatedCostUsd) ? formatUsd(model.estimatedCostUsd) : t("modelCostUnpriced");
     const usage = document.createElement("small");
     usage.textContent = t("taskModelUsage", { input: formatTokenCount(model.inputTokens), cached: formatTokenCount(model.cachedInputTokens), output: formatTokenCount(model.outputTokens) });
@@ -3743,6 +3763,7 @@ function renderActiveTaskDetails() {
     const status = document.createElement("span");
     status.textContent = t("activeTaskRunningStatus");
     heading.append(projectName, status);
+    appendTaskSpeed(heading, task);
 
     const stats = document.createElement("div");
     stats.className = "active-task-item-stats";
@@ -3752,7 +3773,7 @@ function renderActiveTaskDetails() {
       formatTaskDuration(getTaskElapsedSeconds(task)),
       index
     );
-    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task));
+    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
 
     const models = createTaskModelRows(task);
 
@@ -3795,6 +3816,7 @@ function renderActiveTaskDetails() {
     const status = document.createElement("span");
     status.textContent = t(pendingTaskStatusKey(task));
     heading.append(projectName, status);
+    appendTaskSpeed(heading, task);
 
     const stats = document.createElement("div");
     stats.className = "active-task-item-stats";
@@ -3803,7 +3825,7 @@ function renderActiveTaskDetails() {
       t("activeTaskTimeLabel"),
       formatTaskDuration(task.elapsedSeconds)
     );
-    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task));
+    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
 
     const actions = document.createElement("div");
     actions.className = "active-task-completed-actions";
@@ -3884,8 +3906,7 @@ function renderTaskPerformance(task = latestPerformanceTask) {
   elements.latestTaskStreamingDuration.title = priorStream
     ? `${streamEvidence} ${t("taskPreviousStreamHint", { project: priorStream.projectName || t("activeTaskProjectFallback"), time: formatDate(priorStream.endedAt) })}`
     : streamEvidence;
-  elements.latestTaskServiceTier.textContent = ["Standard", "Fast", "UltraFast"].includes(telemetry.serviceTier)
-    ? telemetry.serviceTier : "—";
+  setTaskSpeedLabel(elements.latestTaskServiceTier, telemetry.serviceTier);
   elements.latestTaskServiceTier.title = t("taskTierEvidence");
   const scope = t("taskTelemetryScope", { task: identity });
   elements.taskPerformance.removeAttribute("title");

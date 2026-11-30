@@ -40,6 +40,8 @@ test("pet summary exposes only validated numbers and never infers online from lo
   const result = petSummary(snapshot, local, 1100);
   assert.deepEqual(result, { online: true, fiveHour: null, fiveHourPaused: true, weekly: 82, reserve: null, running: 2, partial: false });
   assert.doesNotMatch(JSON.stringify(result), /SECRET/);
+  snapshot.data.windows.weekly.remainingPercent = 86.875;
+  assert.equal(petSummary(snapshot, local, 1100).weekly, 86.875);
   const offline = petSummary({ ...snapshot, online: false }, local, 1100);
   assert.equal(offline.online, false); assert.equal(offline.weekly, null); assert.equal(offline.running, 2);
   assert.equal(petSummary(snapshot, local, 200000).running, null);

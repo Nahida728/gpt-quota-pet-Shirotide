@@ -15,7 +15,8 @@ const MAX_ROLLOUT_FILE_BYTES = 512 * 1024 * 1024;
 const MAX_ROLLOUT_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 const SCAN_CACHE_MS = 15 * 60 * 1_000;
 const COST_SNAPSHOT_SCHEMA_VERSION = 7;
-const USAGE_ADAPTER_VERSION = 3;
+const { normalizeServiceTier, readServiceTier } = require("./task-telemetry");
+const USAGE_ADAPTER_VERSION = 4;
 const LONG_CONTEXT_THRESHOLD = 272_000;
 
 // Standard API text-token prices in USD per one million tokens.
@@ -395,7 +396,7 @@ function normalizeUsage(value, cachedInputIsExclusive = false) {
   };
 }
 
-function calculateUsageCost(model, value) {
+function calculateUsageCost(model, value, serviceTier = null) {
   const pricing = getModelPricing(model);
   if (!pricing) return null;
   const usage = normalizeUsage(
@@ -403,6 +404,8 @@ function calculateUsageCost(model, value) {
     isThirdPartyModel(model) && Object.hasOwn(value || {}, "input_tokens")
   );
   const { units, isLongContext } = usagePricingUnits(pricing, usage);
+  const multiplier = serviceTier === "UltraFast" ? 6 : serviceTier === "Fast" ? 2 : 1;
+  for (const key of UNIT_KEYS) units[key] *= multiplier;
   const cost = priceUnits(pricing, units);
   if (cost === null) return null;
   return {
@@ -488,7 +491,7 @@ function addUnattributedUsage(accumulator, rawUsage, day = null) {
   if (daily) addUnattributedToTarget(daily.unattributedUsage, usage);
 }
 
-function addUsageToModels(models, modelName, usage) {
+function addUsageToModels(models, modelName, usage, serviceTier) {
   const entry = models.get(modelName) || {
     model: modelName,
     inputTokens: 0,
@@ -516,7 +519,7 @@ function addUsageToModels(models, modelName, usage) {
     usage.reasoningOutputTokens
   );
   entry.requestCount = safeAdd(entry.requestCount, 1);
-  const cost = calculateUsageCost(modelName, usage);
+  const cost = calculateUsageCost(modelName, usage, serviceTier);
   if (cost) {
     entry.estimatedCostUsd += cost.cost;
     if (entry.pricingUnits) for (const key of UNIT_KEYS) entry.pricingUnits[key] += cost.pricingUnits[key];
@@ -526,13 +529,13 @@ function addUsageToModels(models, modelName, usage) {
   models.set(modelName, entry);
 }
 
-function addUsage(accumulator, model, rawUsage, day = null) {
+function addUsage(accumulator, model, rawUsage, day, serviceTier) {
   const usage = normalizeUsage(rawUsage, isThirdPartyModel(model));
   if (!usage.inputTokens && !usage.outputTokens && !usage.cacheWriteInputTokens) return;
   const modelName = normalizeModelName(model);
-  addUsageToModels(accumulator.models, modelName, usage);
+  addUsageToModels(accumulator.models, modelName, usage, serviceTier);
   const daily = getDailyUsage(accumulator, day);
-  if (daily) addUsageToModels(daily.models, modelName, usage);
+  if (daily) addUsageToModels(daily.models, modelName, usage, serviceTier);
 }
 
 function removeMirrorContribution(accumulator, contribution) {
@@ -542,7 +545,7 @@ function removeMirrorContribution(accumulator, contribution) {
     for (const [key, count] of Object.entries(usage)) target[key] = Math.max(0, (target[key] || 0) - count);
     target.requestCount = Math.max(0, target.requestCount - 1);
     if (model !== "unknown") {
-      const cost = calculateUsageCost(model, usage);
+      const cost = calculateUsageCost(model, usage, contribution.serviceTier);
       if (cost) {
         target.estimatedCostUsd = Math.max(0, (target.estimatedCostUsd || 0) - cost.cost);
         if (target.pricingUnits) for (const key of UNIT_KEYS) {
@@ -558,14 +561,35 @@ function removeMirrorContribution(accumulator, contribution) {
   accumulator.duplicateEvents += 1;
 }
 
+// A mirrored usage record can be the only copy carrying the actual service tier.
+function applyMirrorTier(accumulator, kept, tier) {
+  if (!kept || kept.explicitTier || !tier || kept.model === "unknown") return;
+  const before = calculateUsageCost(kept.model, kept.usage, kept.serviceTier);
+  const after = calculateUsageCost(kept.model, kept.usage, tier);
+  if (!before || !after) return;
+  for (const target of [accumulator.models.get(kept.model), accumulator.dailyUsage.get(kept.day)?.models.get(kept.model)]) {
+    if (!target) continue;
+    target.estimatedCostUsd += after.cost - before.cost;
+    if (target.pricingUnits) for (const key of UNIT_KEYS) target.pricingUnits[key] += after.pricingUnits[key] - before.pricingUnits[key];
+  }
+  kept.serviceTier = tier;
+  kept.explicitTier = tier;
+}
+
 function consumeRolloutLine(accumulator, line) {
   if (typeof line !== "string" || !line) return;
 
-  if (/"type"\s*:\s*"turn_context"/.test(line)) {
+  if (/"type"\s*:\s*"(?:turn_context|thread_settings_applied|task_started)"/.test(line)) {
     try {
       const record = JSON.parse(line);
       if (record?.type === "turn_context") {
         accumulator.activeModel = normalizeModelName(record?.payload?.model);
+        accumulator.turnTier = readServiceTier(record) ?? accumulator.startTier;
+      } else if (record?.type === "event_msg" && record.payload?.type === "task_started") {
+        accumulator.startTier = normalizeServiceTier(record.payload.service_tier ?? record.payload.serviceTier);
+        accumulator.turnTier = accumulator.startTier;
+      } else if (record?.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
+        accumulator.appliedTier = readServiceTier(record);
       }
     } catch {
       accumulator.invalidLines += 1;
@@ -585,19 +609,29 @@ function consumeRolloutLine(accumulator, line) {
     const exactDuplicate = Boolean(signature && accumulator.seenUsage.has(signature));
     const day = normalizedUsageDay(record?.timestamp);
     const usage = normalizeUsage(info.last_token_usage, isThirdPartyModel(accumulator.activeModel));
+    const explicitTier = normalizeServiceTier(info.service_tier ?? info.serviceTier);
+    const serviceTier = explicitTier ?? accumulator.turnTier ?? accumulator.appliedTier;
     const contribution = usage.inputTokens || usage.outputTokens || usage.cacheWriteInputTokens
-      ? { model: accumulator.activeModel, day, usage } : null;
+      ? { model: accumulator.activeModel, day, usage, serviceTier, explicitTier, signature } : null;
     const mirror = observeUsageMirror(accumulator.usageMirrors, record, contribution, exactDuplicate);
-    if (mirror.rollback) removeMirrorContribution(accumulator, mirror.rollback);
+    if (mirror.rollback) {
+      removeMirrorContribution(accumulator, mirror.rollback);
+      applyMirrorTier(accumulator, mirror.rollback.kept, mirror.rollback.explicitTier);
+    }
+    if (contribution && accumulator.usageMirrors.pending === contribution && explicitTier && accumulator.lastCharge) {
+      contribution.kept = { ...accumulator.lastCharge };
+    }
     if (signature) accumulator.seenUsage.add(signature);
     if (exactDuplicate || mirror.duplicate) {
+      if (mirror.duplicate || accumulator.lastCharge?.signature === signature) applyMirrorTier(accumulator, accumulator.lastCharge, explicitTier);
       accumulator.duplicateEvents += 1;
       return;
     }
+    accumulator.lastCharge = contribution ? { model: contribution.model, day, usage, serviceTier, explicitTier, signature } : null;
     if (accumulator.activeModel === "unknown") {
       addUnattributedUsage(accumulator, info?.last_token_usage, day);
     } else {
-      addUsage(accumulator, accumulator.activeModel, info?.last_token_usage, day);
+      addUsage(accumulator, accumulator.activeModel, info?.last_token_usage, day, serviceTier);
     }
   } catch {
     accumulator.invalidLines += 1;
@@ -767,10 +801,20 @@ function sumUnattributedUsage(values) {
   return total;
 }
 
+function createTaskCostCounter(appliedTier) {
+  const accumulator = createAccumulator();
+  accumulator.appliedTier = normalizeServiceTier(appliedTier);
+  return {
+    consume(line) { consumeRolloutLine(accumulator, line); },
+    total() { return finalizeAccumulator(accumulator).estimatedCostUsd; }
+  };
+}
+
 function summarizeRolloutLines(files, now = Date.now()) {
   const snapshots = [];
   for (const file of Array.isArray(files) ? files : []) {
     const accumulator = createAccumulator();
+    accumulator.appliedTier = normalizeServiceTier(file.appliedTier);
     for (const line of Array.isArray(file?.lines) ? file.lines : []) {
       consumeRolloutLine(accumulator, line);
     }
@@ -1019,6 +1063,11 @@ class CodexCostUsageReader {
     this.fullScanRequested = false;
     const inventoryIds = new Set(inventory.map(persistedRolloutId));
     for (const id of rescanPending) if (!inventoryIds.has(id)) { rescanPending.delete(id); delete rescanWork[id]; }
+    for (const file of visibleInventory) {
+      const id = persistedRolloutId(file);
+      const entry = previousEntries.get(id);
+      if (entry && entry.usageAdapterVersion !== USAGE_ADAPTER_VERSION) rescanPending.add(id);
+    }
     const changed = visibleInventory.filter(file => {
       const existing = previousEntries.get(persistedRolloutId(file));
       return rescanPending.has(persistedRolloutId(file)) || !existing ||
@@ -1119,7 +1168,9 @@ class CodexCostUsageReader {
       accumulator.models = new Map(existing.models.map(m => [m.model, { ...m }]));
       accumulator.unattributedUsage = Object.fromEntries(Object.keys(accumulator.unattributedUsage).map(key => [key, normalizeCount(existing['unattributed' + key[0].toUpperCase() + key.slice(1)])]));
       accumulator.dailyUsage = new Map(existing.dailyUsage.map(row => [row.date, { date: row.date, models: new Map(row.models.map(m => [m.model, { ...m }])), unattributedUsage: Object.fromEntries(Object.keys(accumulator.unattributedUsage).map(key => [key, normalizeCount(row['unattributed' + key[0].toUpperCase() + key.slice(1)])])) }]));
+      accumulator.lastCharge = existing.scanState?.lastCharge;
       accumulator.activeModel = normalizeModelName(existing.scanState?.activeModel);
+      for (const key of ["appliedTier", "turnTier", "startTier"]) accumulator[key] = normalizeServiceTier(existing.scanState?.[key]);
       accumulator.seenUsage = new Set(existing.scanState?.seenUsage || []);
       accumulator.usageMirrors = existing.scanState?.usageMirrors || {};
       accumulator.duplicateEvents = existing.duplicateEvents || 0;
@@ -1155,7 +1206,7 @@ class CodexCostUsageReader {
     const snapshot = finalizeAccumulator(accumulator, { observedAt: now });
     return { ...snapshot, usageAdapterVersion: USAGE_ADAPTER_VERSION, id: persistedRolloutId(file), fingerprint: rolloutFingerprint(file), size: file.size,
       byteOffset: offset, scanComplete: offset === file.size && !decoder.lastNeed && (projector.ignored || !projector.stack.length),
-      scanState: { activeModel: accumulator.activeModel, seenUsage: [...accumulator.seenUsage], usageMirrors: accumulator.usageMirrors, projector: projector.snapshot(),
+      scanState: { lastCharge: accumulator.lastCharge, activeModel: accumulator.activeModel, appliedTier: accumulator.appliedTier, turnTier: accumulator.turnTier, startTier: accumulator.startTier, seenUsage: [...accumulator.seenUsage], usageMirrors: accumulator.usageMirrors, projector: projector.snapshot(),
         decoder: { bytes: [...decoder.lastChar.subarray(0, decoder.lastNeed ? decoder.lastTotal - decoder.lastNeed : 0)] } }, bytesRead };
   }
 }
@@ -1301,22 +1352,28 @@ function publicCostSnapshot(snapshot, rawSnapshot = snapshot) {
   if (!snapshot) return null;
   const { rolloutIndex, dailyUsage, indexComplete, schemaVersion, rescanPending, rescanWork, ...publicSnapshot } = snapshot;
   const entries = rawSnapshot.rolloutIndex || [];
-  const verified = entries.filter(entry => entry.usageAdapterVersion === USAGE_ADAPTER_VERSION && !entry.scanState?.usageMirrors?.pending);
-  const aggregateVerified = !entries.length && rawSnapshot.usageAdapterVersion === USAGE_ADAPTER_VERSION;
-  const unverifiedFiles = entries.length ? entries.length - verified.length
+  // v4 changes price weights only. v3 physical Token counts remain usable during backfill.
+  const verifiedCounts = version => version === 3 || version === USAGE_ADAPTER_VERSION;
+  const verified = entries.filter(entry => verifiedCounts(entry.usageAdapterVersion) && !entry.scanState?.usageMirrors?.pending);
+  const aggregateVerified = !entries.length && verifiedCounts(rawSnapshot.usageAdapterVersion);
+  const unverifiedTokenFiles = entries.length ? entries.length - verified.length
     : !aggregateVerified && rawSnapshot.models.length ? Math.max(1, rawSnapshot.filesScanned) : 0;
   const verifiedUsage = {
     ...rawSnapshot,
     models: entries.length ? combineModels(verified.map(entry => entry.models)) : aggregateVerified ? rawSnapshot.models : [],
     dailyUsage: entries.length ? combineDailyUsage(verified.map(entry => entry.dailyUsage)) : aggregateVerified ? rawSnapshot.dailyUsage : [],
     ...(entries.length ? sumUnattributedUsage(verified) : aggregateVerified ? sumUnattributedUsage([rawSnapshot]) : sumUnattributedUsage([])),
-    truncated: rawSnapshot.truncated || unverifiedFiles > 0
+    truncated: rawSnapshot.truncated || unverifiedTokenFiles > 0
   };
+  const pricedEntries = verified.filter(entry => entry.usageAdapterVersion === USAGE_ADAPTER_VERSION);
+  const aggregatePriced = !entries.length && rawSnapshot.usageAdapterVersion === USAGE_ADAPTER_VERSION;
+  const unverifiedFiles = entries.length ? entries.length - pricedEntries.length
+    : !aggregatePriced && rawSnapshot.models.length ? Math.max(1, rawSnapshot.filesScanned) : 0;
   return { ...publicSnapshot, costScope: "legacy-calibrated", unverifiedFiles,
     hasUnverifiedHistory: unverifiedFiles > 0,
-    verifiedFiles: verified.filter(entry => entry.scanComplete !== false).length || (aggregateVerified ? rawSnapshot.filesScanned : 0),
-    localUsage: { ...localTokenUsageFromCost(snapshot), hasUnverifiedHistory: unverifiedFiles > 0 },
-    verifiedLocalUsage: { ...localTokenUsageFromCost(verifiedUsage), hasUnverifiedHistory: unverifiedFiles > 0 }
+    verifiedFiles: pricedEntries.filter(entry => entry.scanComplete !== false).length || (aggregatePriced ? rawSnapshot.filesScanned : 0),
+    localUsage: { ...localTokenUsageFromCost(snapshot), hasUnverifiedHistory: unverifiedTokenFiles > 0 },
+    verifiedLocalUsage: { ...localTokenUsageFromCost(verifiedUsage), hasUnverifiedHistory: unverifiedTokenFiles > 0 }
   };
 }
 
@@ -1465,5 +1522,6 @@ module.exports = {
   normalizeCodexCostUsageResult,
   reconcileCostSnapshots,
   normalizeModelName,
+  createTaskCostCounter,
   summarizeRolloutLines
 };

@@ -7,6 +7,7 @@ function nativeApi() {
     user32 = { release: lib.func('bool ReleaseCapture()'), valid: lib.func('bool IsWindow(void *hWnd)'),
       button: lib.func('short GetAsyncKeyState(int vKey)'),
       post: lib.func('bool PostMessageW(void *hWnd, uint32_t msg, uintptr_t wParam, intptr_t lParam)'),
+      style: lib.func('long GetWindowLongW(void *, int)'),
       position: lib.func('bool SetWindowPos(void *, void *, int, int, int, int, uint32_t)') };
   }
   return user32;
@@ -32,4 +33,13 @@ function translatePet(buffer, point) {
   // No HWND resize, renderer remount, alpha clear or modal message loop.
   return api.position(hwnd, null, point.x, point.y, 0, 0, 0x0001 | 0x0004 | 0x0010 | 0x0200 | 0x0400);
 }
-module.exports = { startPetMove, translatePet };
+// Electron can retain the preference after Windows changes the actual HWND band.
+function repairPetTopmost(buffer) {
+  if (process.platform !== 'win32' || !Buffer.isBuffer(buffer) || buffer.length < 4) return;
+  const api = nativeApi(), hwnd = handle(buffer);
+  if (hwnd && api.valid(hwnd) && !(api.style(hwnd, -20) & 0x8)) {
+    // HWND_TOPMOST, without moving, sizing, activating or changing owner order.
+    api.position(hwnd, BigInt.asUintN(buffer.length * 8, -1n), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
+  }
+}
+module.exports = { startPetMove, translatePet, repairPetTopmost };

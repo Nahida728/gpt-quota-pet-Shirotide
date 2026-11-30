@@ -860,6 +860,12 @@ Historical language/readability failures:
 - On startup, inspect the primary state, interrupted-write temporary files, and a
   bounded set of newest archives. Ignore corrupt generations, reconcile all
   permanent monotonic histories, and repair the primary automatically.
+- Skip empty and out-of-bounds files before applying the recovery candidate cap.
+  Clean up files created by failed exclusive writes without touching older
+  archives. If the disk cannot accept a startup repair, expose the recovered
+  ledger in memory and retry on a later save. Keep quota connectivity independent
+  of local write failures. A fatal bootstrap error must release the instance lock.
+  Verify a native restart with retained data and an injected disk-full write.
 - A missing, unreadable, truncated, syntactically invalid, or valid-but-reset
   primary file must not erase richer website-announcement, received-reset, or
   client-update history held by an archive. These histories and seen identities
@@ -1169,6 +1175,11 @@ than assuming a launch replaced an older single-instance process.
   input/cache semantics, and the same-denominator bilingual detail view.
 ## Vendor pricing and numeric repricing (1.3.53)
 
+- Version 2.0.1 applies the user-selected Fast ×2 and UltraFast ×6 estimates
+  to evidenced calls after context/cache pricing. Weight price units only.
+  Backfill readable cost and task history entries, retaining prior generations
+  and verified physical Token counts. Never infer fractional quota from usage.
+  Smoke-test native pet topmost loss/repair and the disabled preference.
 - GPT-6.2 Astra and Sol use separate Standard API rates and the per-request
   threshold above 272,000 input Tokens. Do not infer prices for unpublished
   variants or accelerated service tiers from the model name or task telemetry.

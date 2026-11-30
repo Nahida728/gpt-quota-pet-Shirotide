@@ -101,3 +101,64 @@ test('manual rebuild restarts a source truncated during its partial replacement'
   assert.equal(replacement.rescanPending.length,0);
   assert.equal(replacement.models[0].inputTokens,20);
 });
+
+test('old ledgers reprice mixed speeds once across chunk boundaries, task history and restart', async t => {
+  const { calculateUsageCost } = require('../src/codex-cost-usage');
+  const { summarizeTaskWindow, CodexActiveTaskReader } = require('../src/codex-active-tasks');
+  const root = fixture(t), sessionsRoot = path.join(root, 'sessions');
+  const file = path.join(sessionsRoot, 'mixed.jsonl');
+  const event = (type, payload) => JSON.stringify({type:'event_msg', timestamp:'2026-10-10T01:00:00Z', payload:{type, ...payload}});
+  const settings = tier => event('thread_settings_applied', {thread_settings:{service_tier:tier}});
+  const lines = [settings('priority'), event('task_started', {started_at:1791594000, turn_id:'mixed'}),
+    context, count(1000), settings('ultra_fast'), count(2000),
+    event('task_complete', {started_at:1791594000, turn_id:'mixed', duration_ms:2000})];
+  fs.writeFileSync(file, lines.join('\n')+'\n');
+  const price = n => calculateUsageCost('gpt-6.1-sol', {input_tokens:n, output_tokens:10}).cost;
+  const expected = Number((2 * price(1000) + 6 * price(2000)).toFixed(6));
+  const task = summarizeTaskWindow(lines).terminalTask;
+  assert.equal(task.estimatedCostUsd, expected);
+  assert.equal(task.telemetry.serviceTier, 'UltraFast');
+  const historyReader = new CodexActiveTaskReader({sessionsRoot, goalContextReader: () => new Map()});
+  const sliced = new CodexActiveTaskReader({sessionsRoot, maxHistoryTotalBytes:127, historyCacheMs:0, goalContextReader: () => new Map()});
+  let chunks = 0, chunked;
+  do { chunked = await sliced.readHistory(Date.now(), 'mixed', chunked); chunks++; } while (!chunked.indexComplete && chunks < 30);
+  assert.ok(chunked.indexComplete && chunks > 1);
+  assert.equal(chunked.totalTaskCount, 1);
+  assert.equal(chunked.totalEstimatedCostUsd, expected);
+  const original = await historyReader.readHistory(Date.now(), 'mixed');
+  const legacy = structuredClone(original);
+  legacy.rolloutIndex[0].fingerprint = '0'.repeat(64);
+  legacy.rolloutIndex[0].history.totalEstimatedCostUsd = price(1000) + price(2000);
+  const rebuilt = await historyReader.readHistory(Date.now()+61000, 'mixed', legacy);
+  assert.equal(rebuilt.rolloutIndex[0].history.totalEstimatedCostUsd,expected);
+  assert.equal(rebuilt.totalTaskCount,1);
+  const reader = options => new CodexCostUsageReader({sessionsRoot, cacheMs:0, ...options});
+  let previous = await reader().read(1000);
+  previous.usageAdapterVersion = previous.rolloutIndex[0].usageAdapterVersion = 3;
+  previous.rolloutIndex[0].models[0].estimatedCostUsd = price(1000) + price(2000);
+  let passes = 0;
+  do {
+    previous = await reader({maxTotalBytes:127}).read(2000 + passes++, previous);
+    assert.equal(previous.models[0].inputTokens, 3000);
+  } while (!previous.indexComplete && passes < 30);
+  assert.ok(previous.indexComplete && passes > 1);
+  assert.equal(previous.models[0].requestCount, 2);
+  assert.equal(previous.models[0].estimatedCostUsd, expected);
+  assert.equal(previous.dailyUsage[0].models[0].estimatedCostUsd, expected);
+  assert.equal(reconcileCostSnapshots([previous]).estimatedCostUsd, expected);
+});
+
+test('an exact usage mirror can supply the price tier without adding Tokens', () => {
+  const { summarizeRolloutLines, calculateUsageCost } = require('../src/codex-cost-usage');
+  const legacy = JSON.parse(count(1200));
+  const info = legacy.payload.info;
+  const modern = JSON.stringify({type:'token_usage_record',timestamp:legacy.timestamp,payload:{
+    usage:info.last_token_usage,thread_token_usage:info.total_token_usage,service_tier:'ultrafast'
+  }});
+  for (const pair of [[count(1200), modern], [modern, count(1200)]]) {
+    const [model] = summarizeRolloutLines([{lines:[context, ...pair]}]).models;
+    assert.equal(model.requestCount, 1);
+    assert.equal(model.inputTokens, 1200);
+    assert.equal(model.estimatedCostUsd, Number((6 * calculateUsageCost(model.model, info.last_token_usage).cost).toFixed(6)));
+  }
+});

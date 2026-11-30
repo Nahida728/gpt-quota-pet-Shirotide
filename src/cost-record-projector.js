@@ -1,11 +1,14 @@
 // Streaming JSON projection. Only model/type/timestamp and numeric token counts
 // survive a chunk boundary; conversation strings and tool payloads are skipped.
-const KEYS = new Set(['type','timestamp','payload','model','info','last_token_usage','total_token_usage','usage','thread_token_usage',
+const KEYS = new Set(['type','timestamp','payload','model','info','service_tier','serviceTier','thread_settings','last_token_usage','total_token_usage','usage','thread_token_usage',
   'input_tokens','cached_input_tokens','cache_write_input_tokens','output_tokens','reasoning_output_tokens','total_tokens',
   'prompt_tokens','completion_tokens','cache_read_input_tokens','cache_creation_input_tokens',
   'input_tokens_details','prompt_tokens_details','output_tokens_details','completion_tokens_details','cached_tokens','reasoning_tokens',
   'cache_write_1h_input_tokens','cache_write_12h_input_tokens','cache_write_5m_input_tokens','cache_write_30m_input_tokens','cache_creation','ephemeral_1h_input_tokens','ephemeral_5m_input_tokens']);
-const STRINGS = new Set(['type','timestamp','payload.type','payload.model']);
+const TIER_PATHS = new Set(["payload", "payload.thread_settings", "payload.info"].flatMap(prefix =>
+  [prefix + ".service_tier", prefix + ".serviceTier"]));
+const TIER_ALIASES = ["default", "standard", "fast", "priority", "ultrafast", "ultra_fast", "ultra-fast"];
+const STRINGS = new Set(['type','timestamp','payload.type','payload.model', ...TIER_PATHS]);
 const NUMERIC = /^payload\.(?:info\.(?:last_token_usage|total_token_usage)|usage|thread_token_usage)\.(?:input_tokens|cached_input_tokens|cache_write_input_tokens|output_tokens|reasoning_output_tokens|total_tokens|prompt_tokens|completion_tokens|cache_read_input_tokens|cache_creation_input_tokens|cache_write_(?:1h|12h|5m|30m)_input_tokens|cache_creation\.ephemeral_(?:1h|5m)_input_tokens|(?:input_tokens_details|prompt_tokens_details|output_tokens_details|completion_tokens_details)\.(?:cached_tokens|reasoning_tokens))$/;
 
 class CostRecordProjector {
@@ -21,7 +24,7 @@ class CostRecordProjector {
     for (const key of path.slice(0, -1)) node = node[key] ||= {};
     node[path.at(-1)] = value;
     if ((path.join('.') === 'type' && !['turn_context','event_msg','token_usage_record'].includes(value)) ||
-        (path.join('.') === 'payload.type' && this.record.type === 'event_msg' && value !== 'token_count')) this.ignored = true;
+        (path.join('.') === 'payload.type' && this.record.type === 'event_msg' && !['token_count','thread_settings_applied','task_started'].includes(value))) this.ignored = true;
   }
   finishToken() {
     const token = this.token;
@@ -55,6 +58,10 @@ class CostRecordProjector {
         else if (ch === '\\') { if (token.capture) token.text += ch; if (token.key) { token.discardKey = true; token.text = ''; } token.escape = true; }
         else if (ch === '"') this.finishToken();
         else if (token.capture || token.key && !token.discardKey) token.text += ch;
+        if (token.tier && token.capture && !TIER_ALIASES.some(tier => tier.startsWith(token.text.toLowerCase()))) {
+          token.capture = false;
+          token.text = '';
+        }
         if (token.key && !token.discardKey && ![...KEYS].some(key => key.startsWith(token.text))) { token.discardKey = true; token.text = ''; }
         if (this.token?.text.length > 512) this.invalid = true;
         continue;
@@ -71,7 +78,7 @@ class CostRecordProjector {
         const key = frame?.kind === 'object' && frame.phase === 'key';
         if (!key && frame?.phase !== 'value') { this.invalid = true; break; }
         const path = key ? [] : this.valuePath();
-        this.token = { string: true, key, path, capture: !key && STRINGS.has(path.join('.')), text: '', escape: false };
+        this.token = { string: true, key, path, tier: !key && TIER_PATHS.has(path.join('.')), capture: !key && STRINGS.has(path.join('.')), text: '', escape: false };
       } else if (c === '{' || c === '[') {
         if (this.finished) { this.invalid = true; break; }
         if (frame && frame.phase !== 'value') { this.invalid = true; break; }

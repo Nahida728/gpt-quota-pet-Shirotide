@@ -796,3 +796,25 @@ html[lang="en"] .overview-page .task-performance-grid span { overflow-wrap: norm
   .overview-page .reset-hub-action { padding: 4px 6px; }
   .overview-page .overview-model-row { padding: 3px 0; }
 }
+
+/* Keep the price legible while small trails accelerate away from the tier label. */
+[data-speed="Fast"], [data-cost-speed="Fast"] { --speed-ink: #006588; --speed-spark: #13acd7; }
+[data-speed="UltraFast"], [data-cost-speed="UltraFast"] { --speed-ink: #913ca2; --speed-spark: #d755b5; }
+[data-speed], strong[data-cost-speed="Fast"], strong[data-cost-speed="UltraFast"] { color: var(--speed-ink); }
+[data-speed] { position: relative; display: inline-block; width: fit-content; white-space: nowrap; }
+.task-speed-label { font-size: 11px; font-weight: 700; margin-inline-start: .45em; }
+[data-speed]::after, [data-speed]::before {
+  content: ""; position: absolute; left: 100%; top: 58%; width: 4px; height: 2px;
+  border-radius: 2px; background: var(--speed-spark); opacity: 0; pointer-events: none;
+  animation: tier-spark 1.6s cubic-bezier(.55,.08,.9,.55) infinite;
+}
+[data-speed]::before { top: 32%; animation-delay: -.8s; }
+[data-speed="UltraFast"]::after, [data-speed="UltraFast"]::before { animation-duration: 1s; }
+@keyframes tier-spark {
+  0%, 65% { opacity: 0; transform: translateX(0) scaleX(.5); }
+  72% { opacity: .85; }
+  100% { opacity: 0; transform: translate(9px,-3px) scaleX(1.7); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-speed]::before, [data-speed]::after { animation: none; }
+}

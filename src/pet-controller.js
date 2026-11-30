@@ -1,8 +1,9 @@
 const path = require("node:path");
 const { PET_ART, nextChatterIndex, normalizePetSettings, placePet, petShape, petSummary, PetNotices } = require("./pet-state");
 const { DISPLAY_NAME } = require("./brand");
-const { startPetMove, translatePet } = require("./pet-native-move");
+const { startPetMove, translatePet, repairPetTopmost } = require("./pet-native-move");
 const { releaseVelocity } = require("./pet-physics");
+const { isStateWriteError } = require("./store");
 
 class PetController {
   constructor({ BrowserWindow, Menu, screen, ipcMain, store, getLanguage, getIcon, getSnapshot, getTasks,
@@ -25,8 +26,17 @@ class PetController {
     ipcMain.on("pet:interact", event => { if (trusted(event)) this.interact(); });
     ipcMain.on("pet:dismiss", event => { if (trusted(event)) this.dismiss(); });
     ipcMain.on("pet:ready", event => { if (trusted(event)) this.ready?.(); });
-    this.onDisplaysChanged = () => { this.stopFlight(); if (this.layout) this.position(this.layout.anchor); };
+    this.onDisplaysChanged = () => { this.scheduleTopmostRepair(); this.stopFlight(); if (this.layout) this.position(this.layout.anchor); };
     for (const name of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(name, this.onDisplaysChanged);
+  }
+  scheduleTopmostRepair() {
+    if (this.topmostCheck || !this.active || this.flight || this.moving || !this.preferences().alwaysOnTop) return;
+    this.topmostCheck = setImmediate(() => {
+      this.topmostCheck = null;
+      if (!this.active || this.disposed || !this.window || this.window.isDestroyed() ||
+          !this.window.isVisible() || !this.preferences().alwaysOnTop) return;
+      repairPetTopmost(this.window.getNativeWindowHandle());
+    });
   }
   preferences() { return normalizePetSettings(this.store.get("petSettings")); }
   state() {
@@ -91,6 +101,11 @@ class PetController {
         nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
     pet.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     pet.webContents.on("will-navigate", event => event.preventDefault());
+    if (process.platform === "win32") {
+      pet.hookWindowMessage(0x0047, () => this.scheduleTopmostRepair()); // WM_WINDOWPOSCHANGED
+      pet.hookWindowMessage(0x0218, () => this.scheduleTopmostRepair()); // WM_POWERBROADCAST
+    }
+    for (const event of ["show", "restore", "blur"]) pet.on(event, () => this.scheduleTopmostRepair());
     pet.on("close", event => { if (!this.disposed) { event.preventDefault(); this.onHide(); } });
     pet.on("closed", () => { this.window = null; this.loaded = false; });
     pet.webContents.on("render-process-gone", () => {
@@ -112,7 +127,7 @@ class PetController {
       if (!this.wantPet || this.disposed) return false;
       this.active = true; this.store.set("petMode", true);
       this.position(); this.window.setAlwaysOnTop(this.preferences().alwaysOnTop, "floating");
-      this.window.showInactive(); this.publish(); this.window.webContents.invalidate(); this.onEnter();
+      this.window.showInactive(); this.scheduleTopmostRepair(); this.publish(); this.window.webContents.invalidate(); this.onEnter();
       this.speak("hello"); return true;
     } catch { this.active = false; this.wantPet = false; return false; }
   }
@@ -120,7 +135,14 @@ class PetController {
     this.stopFlight();
     this.wantPet = false; this.active = false;
     this.dismiss(); this.window?.hide();
-    if (restore) this.store.set("petMode", false);
+    if (restore && this.store.get("petMode", false)) {
+      try {
+        this.store.set("petMode", false);
+      } catch (error) {
+        if (!isStateWriteError(error)) throw error;
+        console.warn("Workspace mode could not be saved:", error.code);
+      }
+    }
     this.publish();
   }
   updateSettings(value) {
@@ -204,7 +226,7 @@ class PetController {
         else { this.refreshBubblePlacement(); this.savePosition(); }
       }
       return { moved };
-    } finally { pet.removeListener("move", recordMove); this.moving = false; }
+    } finally { pet.removeListener("move", recordMove); this.moving = false; this.scheduleTopmostRepair(); }
   }
   motion(value) { if (this.loaded && this.window && !this.window.isDestroyed()) this.window.webContents.send("pet:motion", value); }
   catch(point) {
@@ -232,7 +254,7 @@ class PetController {
     if (!this.flight) return;
     if (this.pendingFlightPoint) this.flushFlightPoint();
     this.flight = null; this.pointerHit = undefined;
-    this.motion({ flying: false });
+    this.motion({ flying: false }); this.scheduleTopmostRepair();
     if (settle && this.window && !this.window.isDestroyed()) { this.refreshBubblePlacement(); this.savePosition(); }
   }
   startFlight(velocity, releasedAnchor = this.layout.anchor) {
@@ -298,6 +320,7 @@ class PetController {
     ]).popup({ window: this.window });
   }
   dispose() {
+    clearImmediate(this.topmostCheck);
     this.cancelGesture?.();
     this.stopFlight({ settle: false }); this.disposed = true; this.wantPet = false; clearTimeout(this.bubbleTimer);
     for (const name of ["display-added", "display-removed", "display-metrics-changed"]) this.screen.removeListener(name, this.onDisplaysChanged);

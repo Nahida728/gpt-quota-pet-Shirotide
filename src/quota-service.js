@@ -5,6 +5,7 @@ const path = require("node:path");
 const { version: appVersion } = require("../package.json");
 const {
   createQuotaStateStore,
+  isStateWriteError,
   normalizeTaskPerformanceRecords
 } = require("./store");
 const {
@@ -507,11 +508,22 @@ class QuotaService {
     return this.activeTaskInFlight;
   }
 
+  persistSnapshot(key, value) {
+    try {
+      this.state.set(key, value);
+      this.snapshotWriteError = null;
+    } catch (error) {
+      if (!isStateWriteError(error)) throw error;
+      if (error.code !== this.snapshotWriteError) console.warn("Quota state write deferred:", error.code);
+      this.snapshotWriteError = error.code;
+    }
+  }
+
   async performRead({ forceCheckpoints = false } = {}) {
     const checkedAt = Date.now();
     const checkpointPromise = this.checkpointReader?.read(checkedAt, this.state.data.resetCheckpointSnapshot, { force: forceCheckpoints })
       .then(checkpoint => {
-        if (checkpoint?.available) this.state.set("resetCheckpointSnapshot", checkpoint);
+        if (checkpoint?.available) this.persistSnapshot("resetCheckpointSnapshot", checkpoint);
         if (!this.disposed && checkpoint) {
           const { observedAt, cached, ...content } = checkpoint;
           const fingerprint = JSON.stringify(content);
@@ -585,7 +597,7 @@ class QuotaService {
         tokenCost.persistence,
         clientUpdate.persistence
       );
-      this.state.set("lastSuccessfulAt", checkedAt);
+      this.persistSnapshot("lastSuccessfulAt", checkedAt);
       this.scheduleCostScan();
       return {
         online: true,
@@ -622,7 +634,7 @@ class QuotaService {
         totalWorkDays: accountUsage.totalWorkDays
       }, Math.floor(checkedAt / 1000));
       Object.assign(this.state.data, tokenCost.persistence, clientUpdate.persistence);
-      this.state.set("lastClientVersionCheckAt", checkedAt);
+      this.persistSnapshot("lastClientVersionCheckAt", checkedAt);
       this.scheduleCostScan();
       const message = String(error?.message || error);
       let errorCode = "NETWORK_ERROR";

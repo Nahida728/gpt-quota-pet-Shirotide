@@ -3,7 +3,7 @@ const fs = require("node:fs/promises");
 const crypto = require("node:crypto");
 const os = require("node:os");
 const path = require("node:path");
-const readline = require("node:readline");
+const { StringDecoder } = require("node:string_decoder");
 const { readGoalContexts, normalizeTaskContext } = require("./codex-task-context");
 const { normalizeTaskTelemetry, summarizeTaskTelemetry, normalizeServiceTier, readServiceTier } = require("./task-telemetry");
 const { configuredSessionRoots, discoverCodexSources } = require("./codex-sources");
@@ -11,6 +11,7 @@ const { tokenUsageInfo, compactUsage, USAGE_RECORD_PATTERN } = require("./usage-
 
 const {
   PRICING_DATE,
+  createTaskCostCounter,
   summarizeRolloutLines
 } = require("./codex-cost-usage");
 
@@ -24,7 +25,7 @@ const MAX_CANDIDATE_FILES = 96;
 const MAX_ACTIVE_TASKS = 32;
 const MAX_TOTAL_SCAN_BYTES = 256 * 1024 * 1024;
 const MAX_HISTORY_FILES = 1_000;
-const MAX_HISTORY_FILE_BYTES = 512 * 1024 * 1024;
+const MAX_HISTORY_FILE_BYTES = Number.MAX_SAFE_INTEGER;
 const MAX_HISTORY_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 const HISTORY_CACHE_MS = 15 * 60 * 1_000;
 const TASK_HISTORY_SCHEMA_VERSION = 2;
@@ -300,8 +301,8 @@ function normalizeCostModels(models) {
   }));
 }
 
-function summarizeTaskCost(lines, now) {
-  const cost = summarizeRolloutLines([{ lines }], now);
+function summarizeTaskCost(lines, now, appliedTier) {
+  const cost = summarizeRolloutLines([{ lines, appliedTier }], now);
   return {
     estimatedCostUsd: cost.estimatedCostUsd,
     hasUnpricedModels: cost.hasUnpricedModels || cost.hasUnattributedUsage,
@@ -338,7 +339,8 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
     if (!Number.isFinite(startedAt) || startedAt <= 0 || startedAt > nowSeconds + 300) {
       return { task: null, terminalTask: null, lifecycleKey: null };
     }
-    const cost = summarizeTaskCost(safeLines.slice(lifecycle.index), now);
+    const appliedTier = metadata.appliedTier ?? appliedTierBefore(safeLines, lifecycle.index);
+    const cost = summarizeTaskCost(safeLines.slice(lifecycle.index), now, appliedTier);
     return {
       task: {
         id: lifecycle.record.turnId,
@@ -347,7 +349,7 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
         elapsedSeconds: Math.max(0, nowSeconds - startedAt),
         telemetry: summarizeTaskTelemetry(safeLines.slice(lifecycle.index),
           { ...lifecycle.record, startedAt, eventAt: now / 1000, durationMs: null,
-            appliedTier: metadata.appliedTier ?? appliedTierBefore(safeLines, lifecycle.index) }, cost, Boolean(metadata.partial)),
+            appliedTier }, cost, Boolean(metadata.partial)),
         ...cost,
         partial: Boolean(metadata.partial),
         ...context,
@@ -382,7 +384,8 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
   }
   const segment = safeLines.slice(segmentStart, lifecycle.index + 1);
   const partial = Boolean(metadata.partial || !start);
-  const cost = summarizeTaskCost(segment, now);
+  const appliedTier = metadata.appliedTier ?? appliedTierBefore(safeLines, segmentStart);
+  const cost = summarizeTaskCost(segment, now, appliedTier);
   const outcome = lifecycle.record.kind === "task_complete"
     ? "completed"
     : (
@@ -407,7 +410,7 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
       durationKnown: duration.durationKnown,
       explicitTerminal: !lifecycle.record.finalAnswer,
       telemetry: summarizeTaskTelemetry(segment, { ...lifecycle.record, startedAt, startLogMs: start?.record.eventAtMs,
-        appliedTier: metadata.appliedTier ?? appliedTierBefore(safeLines, segmentStart) }, cost, partial),
+        appliedTier }, cost, partial),
       outcome,
       ...context,
       ...cost,
@@ -456,7 +459,7 @@ function historyRolloutFingerprint(file) {
   const mtimeMs = Math.max(0, Math.floor(Number(file?.mtimeMs) || 0));
   return crypto
     .createHash("sha256")
-    .update(`${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
+    .update(`speed-pricing-v1:${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
     .digest("hex");
 }
 
@@ -631,14 +634,42 @@ function finalizeHistory(history) {
   return history;
 }
 
-async function scanTaskHistoryFile(file, history, now, goalContexts = new Map()) {
+// Pause at byte boundaries even inside a line. Only one large history stream is
+// kept open by the worker. An interrupted worker restarts from the committed entry.
+async function* historyLines(file, history, batchBytes) {
+  if (!file.size) return;
+  const decoder = new StringDecoder("utf8");
+  const stream = fsSync.createReadStream(file.path, { end: file.size - 1, highWaterMark: Math.min(65536, batchBytes) });
+  let carry = "", skipped = false, read = 0, batch = 0;
+  for await (const buffer of stream) {
+    let offset = 0;
+    while (offset < buffer.length) {
+      const size = Math.min(batchBytes - batch, buffer.length - offset);
+      const parts = decoder.write(buffer.subarray(offset, offset + size)).split("\n");
+      for (let i = 0; i < parts.length; i++) {
+        if (!skipped) carry += parts[i];
+        if (carry.length > 4 * 1024 * 1024) { carry = ""; skipped = true; history.truncated = true; }
+        if (i < parts.length - 1) {
+          if (!skipped && carry) yield carry;
+          carry = ""; skipped = false;
+        }
+      }
+      offset += size; read += size; batch += size;
+      if (batch === batchBytes && read < file.size) { batch = 0; yield null; }
+    }
+  }
+  if (read !== file.size) throw new Error("History file changed during scan");
+  if (!skipped && carry) yield carry + decoder.end();
+}
+
+async function* scanTaskHistoryFile(file, history, now, goalContexts = new Map(), batchBytes) {
   let projectName = null;
   let context = {};
   let active = null;
+  let appliedTier = null;
   let pendingFinal = null;
   let lastObservedAt = null;
-  const stream = fsSync.createReadStream(file.path, { encoding: "utf8" });
-  const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  const lines = historyLines(file, history, batchBytes);
 
   function finishActive(
     terminal,
@@ -657,11 +688,11 @@ async function scanTaskHistoryFile(file, history, now, goalContexts = new Map())
       terminal,
       syntheticDurationEvidence
     );
-    const cost = summarizeTaskCost(active.costLines, now);
+    const estimatedCostUsd = active.cost.total();
     addTaskToHistory(history, {
       elapsedSeconds: duration.elapsedSeconds,
       durationKnown: duration.durationKnown,
-      estimatedCostUsd: cost.estimatedCostUsd,
+      estimatedCostUsd,
       outcome: outcomeOverride || (
         terminal?.kind === "task_complete"
           ? "completed"
@@ -678,6 +709,17 @@ async function scanTaskHistoryFile(file, history, now, goalContexts = new Map())
   }
 
   for await (const line of lines) {
+    if (line === null) { yield; continue; }
+    if (/"type"\s*:\s*"thread_settings_applied"/.test(line)) {
+      try {
+        const record = JSON.parse(line);
+        if (record.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
+          appliedTier = readServiceTier(record);
+          if (active) active.cost.consume(line);
+          continue;
+        }
+      } catch {}
+    }
     const lineTimestamp = timestampFromLine(line);
     if (lineTimestamp && (!lastObservedAt || lineTimestamp > lastObservedAt)) {
       lastObservedAt = lineTimestamp;
@@ -703,8 +745,9 @@ async function scanTaskHistoryFile(file, history, now, goalContexts = new Map())
           startedAt: record.startedAt,
           eventAt: record.eventAt,
           projectName,
-          costLines: []
+          cost: createTaskCostCounter(appliedTier)
         };
+        active.cost.consume(line);
       }
       continue;
     }
@@ -727,7 +770,7 @@ async function scanTaskHistoryFile(file, history, now, goalContexts = new Map())
         /"type"\s*:\s*"turn_context"/.test(line) || USAGE_RECORD_PATTERN.test(line)
       )
     ) {
-      active.costLines.push(line);
+      active.cost.consume(line);
     }
   }
 
@@ -756,7 +799,8 @@ function selectHistoryFiles(files, {
     const file = candidates[index];
     if (
       file.size > maxFileBytes ||
-      totalBytes + file.size > maxTotalBytes
+      totalBytes + file.size > maxTotalBytes ||
+      (selected.length > 0 && totalBytes + file.size > 128 * 1024 * 1024)
     ) {
       truncated = true;
       continue;
@@ -924,9 +968,9 @@ function normalizeTaskHistorySnapshot(value, legacyFallback = null, now = Date.n
   };
 }
 
-async function scanTaskHistoryEntry(file, now, goalContexts) {
+async function* scanTaskHistoryEntry(file, now, goalContexts, batchBytes) {
   const history = createTaskHistory(now, false);
-  await scanTaskHistoryFile(file, history, now, goalContexts);
+  yield* scanTaskHistoryFile(file, history, now, goalContexts, batchBytes);
   return {
     id: persistedHistoryRolloutId(file),
     fingerprint: historyRolloutFingerprint(file),
@@ -939,7 +983,7 @@ async function scanTaskHistoryEntry(file, now, goalContexts) {
 function mergeTaskHistoryEntry(existing, candidate, now) {
   if (!existing) return candidate;
   return {
-    ...candidate,
+    ...(existing.observedAt > candidate.observedAt ? existing : candidate),
     size: Math.max(existing.size, candidate.size),
     history: mergeTaskHistories([existing.history, candidate.history], "max", now)
   };
@@ -1091,7 +1135,7 @@ class CodexActiveTaskReader {
     if (
       this.cachedHistory &&
       now - this.cachedHistoryAt >= 0 &&
-      now - this.cachedHistoryAt < Math.min(this.historyCacheMs, 60000)
+      now - this.cachedHistoryAt < Math.min(this.historyCacheMs, this.largeHistoryScan ? 1000 : 60000)
     ) {
       return { ...this.cachedHistory, deferred: this.cachedLifecycleFingerprint !== lifecycleFingerprint };
     }
@@ -1109,9 +1153,27 @@ class CodexActiveTaskReader {
       maxTotalBytes: this.maxHistoryTotalBytes
     });
     let scanFailed = false;
+    const lastScan = file => entries.get(persistedHistoryRolloutId(file))?.observedAt || 0;
+    const large = changed.filter(file => file.size > this.maxHistoryTotalBytes && file.size <= this.maxHistoryFileBytes)
+      .sort((a, b) => lastScan(a) - lastScan(b))[0];
+    if (!this.largeHistoryScan && large && (!bounded.files.length || this.preferLargeHistory)) {
+      this.largeHistoryScan = scanTaskHistoryEntry(large, now, this.goalContexts, this.maxHistoryTotalBytes);
+    }
+    this.preferLargeHistory = !this.largeHistoryScan;
+    if (this.largeHistoryScan) {
+      bounded.files = [];
+      try {
+        const batch = await this.largeHistoryScan.next();
+        if (batch.done) {
+          const candidate = batch.value;
+          entries.set(candidate.id, mergeTaskHistoryEntry(entries.get(candidate.id), candidate, now));
+          this.largeHistoryScan = null;
+        }
+      } catch { this.largeHistoryScan = null; scanFailed = true; }
+    }
     for (const file of bounded.files) {
       try {
-        const candidate = await scanTaskHistoryEntry(file, now, this.goalContexts);
+        const { value: candidate } = await scanTaskHistoryEntry(file, now, this.goalContexts, this.maxHistoryTotalBytes).next();
         entries.set(candidate.id, mergeTaskHistoryEntry(
           entries.get(candidate.id),
           candidate,
@@ -1134,15 +1196,13 @@ class CodexActiveTaskReader {
       }
     ], "max", now);
     const history = mergeTaskHistories([indexed, legacyFloor], "max", now);
-    const selectedIds = new Set(bounded.files.map(persistedHistoryRolloutId));
-    const pending = changed.filter(file => !selectedIds.has(persistedHistoryRolloutId(file)));
+
     const indexComplete = (
       inventory.length <= this.maxHistoryFiles &&
-      pending.length === 0 &&
       !scanFailed &&
       visibleInventory.every(file => {
         const entry = entries.get(persistedHistoryRolloutId(file));
-        return entry?.fingerprint === historyRolloutFingerprint(file);
+        return entry?.fingerprint === historyRolloutFingerprint(file) && !entry.history.truncated;
       })
     );
     this.cachedHistory = {

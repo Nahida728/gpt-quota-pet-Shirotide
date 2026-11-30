@@ -314,6 +314,45 @@ test("restores a corrupt primary file from the newest valid archive", t => {
   );
 });
 
+test("a full disk leaves recovered history readable and does not create broken archives", t => {
+  const { filePath, backupDirectory } = createWorkspace(t);
+  let now = 200_000;
+  const options = { backupDirectory, now: () => now };
+  const store = createQuotaStateStore(filePath, options);
+  store.set("taskPerformanceRecords", durableState().taskPerformanceRecords, { forceBackup: true });
+  const [validArchive] = backupFiles(backupDirectory);
+  const archivePath = path.join(backupDirectory, validArchive);
+  const validBytes = fs.readFileSync(archivePath);
+  fs.utimesSync(archivePath, 1, 1);
+  fs.writeFileSync(filePath, "{}");
+  for (let index = 0; index < 513; index++) {
+    fs.writeFileSync(path.join(backupDirectory, `empty-${index}.json`), "");
+  }
+  const before = backupFiles(backupDirectory);
+  const writeFileSync = fs.writeFileSync;
+  const failingWrite = t.mock.method(fs, "writeFileSync", (file, contents, options) => {
+    if (typeof file !== "number") return writeFileSync(file, contents, options);
+    writeFileSync(file, "{");
+    throw Object.assign(new Error("Disk is full"), { code: "ENOSPC" });
+  });
+  t.mock.method(console, "warn", () => {});
+  const recovered = createQuotaStateStore(filePath, options);
+  assert.equal(recovered.get("taskPerformanceRecords").longestElapsedSeconds, 1245);
+  assert.equal(fs.readFileSync(filePath, "utf8"), "{}");
+  now += 1000;
+  assert.throws(() => recovered.set("lastSuccessfulAt", now, { forceBackup: true }), { code: "ENOSPC" });
+  assert.equal(fs.readFileSync(filePath, "utf8"), "{}");
+  assert.deepEqual(backupFiles(backupDirectory), before);
+  assert.deepEqual(fs.readFileSync(archivePath), validBytes);
+  assert.ok(!fs.readdirSync(path.dirname(filePath)).some(name => name.startsWith("quota-state.json.tmp")));
+
+  failingWrite.mock.restore();
+  recovered.set("lastSuccessfulAt", now, { forceBackup: true });
+  const restarted = createQuotaStateStore(filePath, options);
+  assert.equal(restarted.get("taskPerformanceRecords").longestElapsedSeconds, 1245);
+  assert.equal(restarted.get("lastSuccessfulAt"), now);
+});
+
 test("repairs a valid but reset primary without allowing histories to go backwards", t => {
   const workspace = createWorkspace(t);
   let now = 30_000;

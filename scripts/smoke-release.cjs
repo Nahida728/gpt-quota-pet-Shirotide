@@ -194,20 +194,40 @@ async function shutdown() {
       }
     }
     const speedVisual = await inRenderer(`(()=>{
-      const running=activeTasks, pending=pendingTasks;
-      const fixture={projectName:'Speed check',startedAt:Date.now()/1000-4,elapsedSeconds:4,models:[]};
-      activeTasks=[{...fixture,id:'speed-fast',telemetry:{serviceTier:'Fast'},estimatedCostUsd:2}];
-      pendingTasks=[{...fixture,id:'speed-ultra',outcome:'completed',telemetry:{serviceTier:'UltraFast'},estimatedCostUsd:6}];
+      const running=activeTasks, pending=pendingTasks, savedGoals=taskGoals, savedSteps=nestedTaskSteps;
+      const fixture={projectName:'Speed check',startedAt:Math.floor(Date.now()/1000)-4,elapsedSeconds:4,models:[],goalId:'goal'};
+      taskGoals=[{goalId:'goal',goalStatus:'active',projectName:'Speed check',serviceTier:'Fast',goalTokensUsed:100}];
+      activeTasks=[{...fixture,id:'speed-fast',threadId:'owner',telemetry:{serviceTier:'Fast'},estimatedCostUsd:2}];
+      nestedTaskSteps=[{...fixture,id:'speed-ultra',threadId:'agent',parentThreadId:'owner',parentTurnId:'speed-fast',taskKind:'subagent',
+        endedAt:fixture.startedAt+3,outcome:'completed',telemetry:{serviceTier:'UltraFast'},estimatedCostUsd:6}];pendingTasks=[];
       Workbench.navigate('tasks','all',{focus:false});elements.taskFilter.value='all';renderActiveTaskDetails();
       const checks=[...elements.activeTaskList.querySelectorAll('.active-task-item')].map(card=>{
         const badge=card.querySelector('.task-speed-label'),price=card.querySelector('[data-cost-speed]');
-        return {priceLabel:badge.textContent,ink:getComputedStyle(badge).color,priceInk:getComputedStyle(price).color,
-          reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,particles:getComputedStyle(badge,'::after').animationName};});
-      activeTasks=running;pendingTasks=pending;renderActiveTaskDetails();return checks;})()`);
-    assert.deepEqual(speedVisual.map(item=>item.priceLabel),['Fast ×2','UltraFast ×6']);
-    assert.notEqual(speedVisual[0].ink,speedVisual[1].ink);
-    assert.ok(speedVisual.every(item=>item.priceInk===item.ink));
-    assert.ok(speedVisual.every(item=>item.particles===(item.reduced?'none':'tier-spark')));
+        const particle=badge.querySelector('.speed-particles i'),style=getComputedStyle(particle);
+        const motion=particle.getAnimations()[0];
+        let accelerates=null;
+        if(motion){
+          const timing=motion.effect.getTiming(); motion.pause();
+          const xAt=fraction=>{motion.currentTime=timing.delay+timing.duration*fraction;return new DOMMatrix(getComputedStyle(particle).transform).m41;};
+          const early=xAt(.15),middle=xAt(.45),late=xAt(.75);
+          accelerates=middle>early && late-middle>middle-early;
+        }
+        renderTaskPerformance({...fixture,telemetry:{serviceTier:badge.textContent}});
+        const chip=elements.taskConcurrency.nextElementSibling;
+        return {label:badge.textContent,multiplier:chip.textContent,chipVisible:!chip.hidden,ink:getComputedStyle(badge.firstElementChild).backgroundImage,
+          priceInk:getComputedStyle(price).backgroundImage,chipDots:chip.querySelectorAll('.speed-particles i').length,
+          depth:card.closest('.task-tree-children')?.parentElement.matches('.task-tree-branch')?2:1,goal:!!card.closest('.task-tree-group'),noHandoff:!card.querySelector('[data-pending-task-action]'),
+          count:badge.querySelectorAll('.speed-particles i').length,round:style.borderRadius==='50%',square:style.width===style.height,accelerates,
+          reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,particles:style.animationName};});
+      renderTaskPerformance({...fixture,telemetry:{serviceTier:'Standard'}});
+      if(!document.getElementById('taskPriceFactor').hidden)throw Error('standard multiplier still visible');
+      activeTasks=running;pendingTasks=pending;taskGoals=savedGoals;nestedTaskSteps=savedSteps;renderActiveTaskDetails();return checks;})()`);
+    assert.deepEqual(speedVisual.map(item=>item.label),['Fast','UltraFast']);
+    assert.deepEqual(speedVisual.map(item=>item.depth),[1,2]);
+    assert.deepEqual(speedVisual.map(item=>item.multiplier.match(/×[26]/)?.[0]),['×2','×6']);
+    assert.equal(new Set(speedVisual.flatMap(item=>[item.ink,item.priceInk])).size,4);
+    assert.ok(speedVisual.every(item=>item.goal && item.noHandoff && item.count===6 && item.chipDots===6 && item.round && item.square &&
+      item.chipVisible && item.ink.includes('linear-gradient') && (item.reduced || item.accelerates) && item.particles===(item.reduced?'none':'tier-particle')));
     assert.equal(await inRenderer('codexMonitor.enterPetMode()'),true);
     const petSqueeze = await inPet(`(async()=>{
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -246,6 +266,36 @@ async function shutdown() {
     assert.equal(await topmostProbe(true),false);
     await delay(350);
     assert.equal(await topmostProbe(false),true,'Windows demotion should be repaired');
+    const ordering = await evaluate(`(async()=>{
+      const load=process.mainModule.require.bind(process.mainModule),e=load('electron');
+      const logic=load(load('node:path').join(e.app.getAppPath(),'src/codex-window-focus.js'));
+      const pet=e.BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/pet/index.html'));
+      const hwnd=pet.getNativeWindowHandle().readBigUInt64LE(0),user=load('koffi').load('user32.dll');
+      const position=user.func('bool SetWindowPos(void *, void *, int, int, int, int, uint32_t)');
+      const rect=user.func('bool GetWindowRect(void *, _Out_ int32_t *)'),style=user.func('long GetWindowLongW(void *, int)');
+      const target=logic.selectCodexWindow(logic.listCodexWindows());
+      const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      let real=null;
+      if(target && !target.iconic){
+        const box=Buffer.alloc(16);rect(target.hwnd,box);
+        position(hwnd,BigInt.asUintN(64,-2n),box.readInt32LE(0)+16,box.readInt32LE(4)+16,0,0,0x211);
+        position(hwnd,target.hwnd,0,0,0,0,0x213);
+        const covered=logic.codexCoversPet(hwnd);await wait(1400);
+        real={covered,restored:!logic.codexCoversPet(hwnd)&&!!(style(hwnd,-20)&8)};
+      }
+      const original=logic.codexCoversPet,peer=new e.BrowserWindow({...pet.getBounds(),show:false,focusable:false,skipTaskbar:true,alwaysOnTop:true});
+      try {
+        const other=peer.getNativeWindowHandle().readBigUInt64LE(0);
+        logic.codexCoversPet=handle=>original(handle,(_api,candidate)=>BigInt(candidate)===other);
+        peer.showInactive();position(other,BigInt.asUintN(64,-1n),0,0,0,0,0x213);
+        const bothPinned=!!(style(hwnd,-20)&8)&&!!(style(other,-20)&8),covered=logic.codexCoversPet(hwnd);
+        await wait(1500);
+        return {real,bothPinned,covered,restored:!logic.codexCoversPet(hwnd)};
+      }finally{logic.codexCoversPet=original;peer.destroy();}
+    })()`);
+    console.log(JSON.stringify({ordering}));
+    if(ordering.real) assert.deepEqual(ordering.real,{covered:true,restored:true});
+    assert.ok(ordering.bothPinned && ordering.covered && ordering.restored);
     await inRenderer('codexMonitor.setPetSettings({alwaysOnTop:false})');
     await delay(150);
     assert.equal(await topmostProbe(false),false);
@@ -256,7 +306,7 @@ async function shutdown() {
     assert.deepEqual(readManualUsage(path.join(profile,'manual-usage.json')),manualBefore);
     await shutdown();
     const result={version:pkg.version,rootPid:native.pid,coldPid:cold.pid,executable:native.executable,realLedgerBytes:sourceBytes.length,manualEntries:manualBefore.entries.length,
-      archiveRecovery:true,coldRestart:true,manualPreserved:true,packagedAsarMatch:true,presentation,trend,petSqueeze};
+      archiveRecovery:true,coldRestart:true,manualPreserved:true,packagedAsarMatch:true,presentation,trend,petSqueeze,speedVisual,ordering};
     fs.writeFileSync(path.join(root,'release',`smoke-${pkg.version}-audit.json`),JSON.stringify(result,null,2));
     console.log(JSON.stringify(result,null,2));
   }catch(error){console.error(error.stack);process.exitCode=1;if(socket&&owned)await shutdown().catch(()=>{});}

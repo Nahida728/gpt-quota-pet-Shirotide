@@ -26,6 +26,31 @@ const emptyActiveTaskReader = {
   })
 };
 
+test("goal handoff follows the goal transition and a resumed interruption never becomes a pending task", async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tree-handoff-"));
+  t.after(() => fs.rmSync(directory,{recursive:true,force:true}));
+  const goal = {goalId:"g",goalThreadId:"owner",goalStatus:"active",goalCreatedAtMs:80000,goalUpdatedAtMs:99000,serviceTier:"Fast"};
+  const step = {id:"step",threadId:"owner",startedAt:90,...goal};
+  const free = {id:"free",rootTurnId:"free",threadId:"free-thread",startedAt:91};
+  const terminal = (task,outcome) => ({...task,outcome,endedAt:102,completedAt:102000,explicitTerminal:true});
+  let raw = {available:true,goals:[goal],tasks:[step,free],terminalTasks:[]};
+  const service = new QuotaService({appStatePath:path.join(directory,"state.json"),client:{dispose(){}},costUsageReader:emptyCostUsageReader,
+    activeTaskReader:{read:async now=>({...raw,observedAt:now})}});
+  t.after(()=>service.dispose());
+  await service.readActiveTasks(100000);
+  raw.tasks=[]; raw.terminalTasks=[terminal(step,"completed"),terminal(free,"manual-interrupted")];
+  const between=await service.readActiveTasks(103000);
+  assert.equal(between.pendingTasks.length,0);
+  assert.equal(between.nestedSteps[0].id,"step");
+  assert.equal(between.latestTask.telemetry.serviceTier,"Fast");
+  raw.tasks=[{...free,id:"next",continuationOf:"free",startedAt:104}];
+  const resumed=await service.readActiveTasks(119000);
+  assert.equal(resumed.pendingTasks.length,0);
+  raw.goals=[{...goal,goalStatus:"complete",goalUpdatedAtMs:120000}];
+  assert.deepEqual((await service.readActiveTasks(121000)).pendingTasks.map(t=>t.id),["goal:g"]);
+  assert.equal((await service.readActiveTasks(122000)).pendingTasks.length,0);
+});
+
 test("checkpoint updates publish and persist before a slow failing quota read finishes", async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "codex-checkpoint-sync-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));

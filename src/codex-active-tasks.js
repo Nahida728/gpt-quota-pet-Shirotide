@@ -71,13 +71,17 @@ function normalizeTaskOutcome(value) {
 
 function parseRelevantRecord(line) {
   if (typeof line !== "string" || !line) return null;
-  const isRelevant = /"type"\s*:\s*"(?:task_started|task_complete|task_completed|turn_aborted|session_meta|response_item)"/.test(line);
+  const isRelevant = /"type"\s*:\s*"(?:task_started|task_complete|task_completed|turn_aborted|session_meta|response_item|UserMessage|user_message)"/.test(line);
   if (!isRelevant) return null;
   if (/"type"\s*:\s*"response_item"/.test(line) &&
       !/"phase"\s*:\s*"final_answer"/.test(line)) return null;
   try {
     const record = JSON.parse(line.replace(/^\uFEFF/, ""));
     const payloadType = record?.payload?.type;
+    if (record.type === "event_msg" && (payloadType === "user_message" ||
+        (payloadType === "item_completed" && record.payload.item?.type === "UserMessage"))) {
+      return { kind: "user_input", turnId: normalizeTurnId(record.payload.turn_id) };
+    }
     if (record.type === "response_item" && record.payload?.role === "assistant" &&
         record.payload?.phase === "final_answer") {
       return { kind: "task_complete", eventAt: normalizeTimestampSeconds(null, record.timestamp),
@@ -114,7 +118,9 @@ function parseRelevantRecord(line) {
         completedAtExplicit: Number.isFinite(record.payload.completed_at),
         reason,
         turnId: normalizeTurnId(record.payload.turn_id),
-        rootTurnId: normalizeTurnId(record.payload.root_turn_id)
+        rootTurnId: normalizeTurnId(record.payload.root_turn_id || record.payload.turn_attribution?.root_turn_id),
+        parentTurnId: normalizeTurnId(record.payload.turn_attribution?.parent_turn_id),
+        resumesInterrupted: ["resume_interrupted_task", "steer", "steering"].includes(record.payload.turn_attribution?.turn_trigger)
       };
     }
     if (record?.type === "session_meta") {
@@ -124,6 +130,7 @@ function parseRelevantRecord(line) {
         kind: "session_meta",
         projectName: normalizeProjectName(record?.payload?.cwd),
         threadId: normalizeTurnId(record.payload?.id),
+        sessionId: normalizeTurnId(record.payload?.session_id),
         taskKind: spawn && typeof spawn === "object" ? "subagent" : "task",
         parentThreadId: normalizeTurnId(record.payload?.parent_thread_id || spawn?.parent_thread_id)
       };
@@ -182,11 +189,16 @@ function isLifecycleRecord(record) {
 }
 
 function findLastLifecycle(lines) {
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
+  let start = null, latest = null;
+  for (let index = 0; index < lines.length; index += 1) {
     const record = parseRelevantRecord(lines[index]);
-    if (isLifecycleRecord(record)) return { index, record };
+    if (!record) continue;
+    if (record.kind === "task_started") start = latest = { index, record };
+    else if (record.kind === "user_input" && start && (record.turnId === start.record.turnId || (!record.turnId && latest?.record.finalAnswer))) latest = start;
+    else if (isLifecycleRecord(record) && (!start || !record.turnId || record.turnId === start.record.turnId ||
+        (record.startedAt && record.startedAt > start.record.startedAt))) latest = { index, record };
   }
-  return null;
+  return latest;
 }
 
 function findMatchingStart(lines, terminalIndex, turnId) {
@@ -239,7 +251,7 @@ function latestTimestampMsFromLines(lines, fallback = null) {
 function compactTaskLines(lines) {
   const compact = [];
   for (const line of lines) {
-    if (!/"type"\s*:\s*"(?:turn_context|thread_settings_applied|token_count|token_usage_record|task_started|task_complete|task_completed|turn_aborted|response_item)"/.test(line)) continue;
+    if (!/"type"\s*:\s*"(?:turn_context|thread_settings_applied|token_count|token_usage_record|task_started|task_complete|task_completed|turn_aborted|response_item|UserMessage|user_message)"/.test(line)) continue;
     try {
       const record = JSON.parse(line);
       if (record.type === "turn_context") {
@@ -247,7 +259,7 @@ function compactTaskLines(lines) {
           service_tier: readServiceTier(record) } }));
       } else if (record.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
         compact.push(JSON.stringify({ type: "event_msg", timestamp: record.timestamp,
-          payload: { type: "thread_settings_applied", thread_settings: { service_tier: readServiceTier(record) } } }));
+          payload: { type: "thread_settings_applied", thread_id: normalizeTurnId(record.payload.thread_id), thread_settings: { service_tier: readServiceTier(record) } } }));
       } else if (tokenUsageInfo(record)) {
         const info = tokenUsageInfo(record);
         const safeInfo = { total_token_usage: compactUsage(info.total_token_usage), last_token_usage: compactUsage(info.last_token_usage),
@@ -266,10 +278,15 @@ function compactTaskLines(lines) {
       } else {
         const relevant = parseRelevantRecord(line);
         if (!relevant) continue;
+        if (relevant.kind === "user_input") {
+          compact.push(JSON.stringify({ type: "event_msg", timestamp: record.timestamp, payload: { type: "user_message", turn_id: relevant.turnId } }));
+          continue;
+        }
         compact.push(JSON.stringify(relevant.finalAnswer
           ? { type: "response_item", timestamp: record.timestamp, payload: { role: "assistant", phase: "final_answer" } }
           : { type: "event_msg", timestamp: record.timestamp, payload: { type: relevant.kind, turn_id: relevant.turnId,
-              root_turn_id: relevant.rootTurnId, started_at: relevant.startedAt, completed_at: record.payload?.completed_at,
+              root_turn_id: relevant.rootTurnId, turn_attribution: { parent_turn_id: relevant.parentTurnId,
+                turn_trigger: relevant.resumesInterrupted ? "resume_interrupted_task" : undefined }, started_at: relevant.startedAt, completed_at: record.payload?.completed_at,
               duration_ms: relevant.durationMs ?? undefined, time_to_first_token_ms: relevant.firstTokenMs ?? undefined,
               streaming_duration_ms: relevant.streamingDurationMs ?? undefined, service_tier: relevant.serviceTier ?? undefined, reason: relevant.reason } }));
       }
@@ -314,12 +331,13 @@ function summarizeTaskCost(lines, now, appliedTier) {
   };
 }
 
-function appliedTierBefore(lines, index) {
+function appliedTierBefore(lines, index, ownerId) {
   for (let i = index - 1; i >= 0; i -= 1) {
     if (!/"type"\s*:\s*"thread_settings_applied"/.test(lines[i])) continue;
     try {
       const record = JSON.parse(lines[i]);
-      if (record.type === "event_msg" && record.payload?.type === "thread_settings_applied") return readServiceTier(record);
+      if (record.type === "event_msg" && record.payload?.type === "thread_settings_applied" &&
+          (!ownerId || !record.payload.thread_id || record.payload.thread_id === ownerId)) return readServiceTier(record);
     } catch {}
   }
   return null;
@@ -333,13 +351,24 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
   const nowSeconds = Math.floor(now / 1_000);
   const projectName = projectNameFromLines(safeLines, metadata.projectName);
   const session = safeLines.map(parseRelevantRecord).find(record => record?.kind === "session_meta") || {};
-  const context = normalizeTaskContext({ ...session, ...metadata });
+  const first = lifecycle.record.kind === "task_started" ? lifecycle :
+    findMatchingStart(safeLines, lifecycle.index, lifecycle.record.turnId);
+  const trigger = first?.record || lifecycle.record;
+  const resumed = trigger.resumesInterrupted && first ? findLastLifecycle(safeLines.slice(0, first.index))?.record : null;
+  const context = normalizeTaskContext({ ...session, ...metadata, rootTurnId: trigger.rootTurnId || lifecycle.record.rootTurnId,
+    parentTurnId: trigger.parentTurnId, resumesInterrupted: trigger.resumesInterrupted,
+    continuationOf: resumed?.kind === "turn_aborted" ? resumed.turnId : null });
+  const started = trigger.startedAt, ended = lifecycle.record.kind === "task_started" ? now : lifecycle.record.eventAtMs;
+  if (context.goalId && (ended < context.goalCreatedAtMs || (context.goalStatus !== "active" && started * 1000 > context.goalUpdatedAtMs))) {
+    Object.assign(context, normalizeTaskContext({ ...context, taskKind: context.taskKind === "subagent" ? "subagent" : "task",
+      goalId: null, goalThreadId: null, goalStatus: null, goalCreatedAtMs: null, goalUpdatedAtMs: null, goalTimeUsedSeconds: null, goalTokensUsed: 0, goalTokenBudget: null }));
+  }
   if (lifecycle.record.kind === "task_started") {
     const startedAt = lifecycle.record.startedAt;
     if (!Number.isFinite(startedAt) || startedAt <= 0 || startedAt > nowSeconds + 300) {
       return { task: null, terminalTask: null, lifecycleKey: null };
     }
-    const appliedTier = metadata.appliedTier ?? appliedTierBefore(safeLines, lifecycle.index);
+    const appliedTier = appliedTierBefore(safeLines, lifecycle.index, metadata.threadId) ?? metadata.appliedTier;
     const cost = summarizeTaskCost(safeLines.slice(lifecycle.index), now, appliedTier);
     return {
       task: {
@@ -360,11 +389,7 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
     };
   }
 
-  const start = findMatchingStart(
-    safeLines,
-    lifecycle.index,
-    lifecycle.record.turnId
-  );
+  const start = first;
   const startedAt = lifecycle.record.startedAt || start?.record?.startedAt;
   const endedAt = lifecycle.record.eventAt;
   if (!Number.isFinite(startedAt) || startedAt <= 0) {
@@ -384,7 +409,7 @@ function summarizeTaskWindow(lines, now = Date.now(), metadata = {}) {
   }
   const segment = safeLines.slice(segmentStart, lifecycle.index + 1);
   const partial = Boolean(metadata.partial || !start);
-  const appliedTier = metadata.appliedTier ?? appliedTierBefore(safeLines, segmentStart);
+  const appliedTier = appliedTierBefore(safeLines, segmentStart, metadata.threadId) ?? metadata.appliedTier;
   const cost = summarizeTaskCost(segment, now, appliedTier);
   const outcome = lifecycle.record.kind === "task_complete"
     ? "completed"
@@ -436,7 +461,7 @@ async function readProjectNameFromHead(handle, fileSize, byteBudget) {
   for (const line of lines) {
     const record = parseRelevantRecord(line);
     if (record?.kind === "session_meta" && record.projectName) {
-      return { projectName: record.projectName, threadId: record.threadId,
+      return { projectName: record.projectName, threadId: record.threadId, sessionId: record.sessionId,
         taskKind: record.taskKind, parentThreadId: record.parentThreadId, bytesRead };
     }
   }
@@ -459,7 +484,7 @@ function historyRolloutFingerprint(file) {
   const mtimeMs = Math.max(0, Math.floor(Number(file?.mtimeMs) || 0));
   return crypto
     .createHash("sha256")
-    .update(`speed-pricing-v1:${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
+    .update(`turn-guidance-v2:${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
     .digest("hex");
 }
 
@@ -538,27 +563,38 @@ async function readTaskWindow(file, byteBudget, observedTurnId = null) {
       const windowLimit = explicitTerminal && !observedTurnId
         ? MAX_UNOBSERVED_TERMINAL_TAIL_BYTES : MAX_ACTIVE_TURN_BYTES;
       const nextWindowBytes = Math.min(file.size, windowBytes * 2, windowLimit, Math.max(0, byteBudget - bytesReadTotal));
-      if (lifecycle && ((hasRequiredStart && hasObservedTurn) || start === 0 ||
-          (explicitTerminal && nextWindowBytes <= windowBytes))) {
+      if (nextWindowBytes <= windowBytes || (lifecycle && ((hasRequiredStart && hasObservedTurn) || start === 0))) {
         const head = await readProjectNameFromHead(
           handle,
           file.size,
           Math.max(0, byteBudget - bytesReadTotal)
         );
         bytesReadTotal += head.bytesRead;
+        let appliedTier = null;
+        if (start > 0 && !appliedTierBefore(lines, lifecycle?.index ?? lines.length, head.threadId)) {
+          const size = Math.min(start, 2 * 1024 * 1024, byteBudget - bytesReadTotal);
+          if (size > 0) {
+            const prefix = Buffer.alloc(size);
+            const read = await handle.read(prefix, 0, size, start - size);
+            bytesReadTotal += read.bytesRead;
+            const preceding = prefix.subarray(0, read.bytesRead).toString("utf8").split(/\r?\n/);
+            if (start !== size) preceding.shift();
+            appliedTier = appliedTierBefore(preceding, preceding.length, head.threadId);
+          }
+        }
         return {
           lines,
+          appliedTier,
           bytesRead: bytesReadTotal,
-          partial: !hasRequiredStart || !hasObservedTurn,
+          partial: start > 0 && (!hasRequiredStart || !hasObservedTurn),
           projectName: head.projectName,
-          threadId: head.threadId, taskKind: head.taskKind, parentThreadId: head.parentThreadId,
+          threadId: head.threadId, sessionId: head.sessionId, taskKind: head.taskKind, parentThreadId: head.parentThreadId,
           trailingLine: (() => {
             const last = rawLines.at(-1) || "";
             try { JSON.parse(last); return ""; } catch { return last; }
           })()
         };
       }
-      if (nextWindowBytes <= windowBytes) return { lines, bytesRead: bytesReadTotal, partial: start > 0 };
       windowBytes = nextWindowBytes;
     }
   } finally {
@@ -725,6 +761,7 @@ async function* scanTaskHistoryFile(file, history, now, goalContexts = new Map()
       lastObservedAt = lineTimestamp;
     }
     const record = parseRelevantRecord(line);
+    if (record?.kind === "user_input" && active && (record.turnId === active.turnId || (!record.turnId && pendingFinal?.finalAnswer))) pendingFinal = null;
     if (record?.kind === "session_meta") {
       if (record.projectName) projectName = record.projectName;
       context = { ...record, ...(goalContexts.get(record.threadId) || goalContexts.get(record.parentThreadId) || {}) };
@@ -752,7 +789,7 @@ async function* scanTaskHistoryFile(file, history, now, goalContexts = new Map()
       continue;
     }
     if (active && record?.finalAnswer) {
-      pendingFinal = record;
+      if (!pendingFinal || pendingFinal.finalAnswer) pendingFinal = record;
       continue;
     }
     if (
@@ -761,11 +798,11 @@ async function* scanTaskHistoryFile(file, history, now, goalContexts = new Map()
       (record.kind === "task_complete" || record.kind === "turn_aborted") &&
       (!record.turnId || !active.turnId || record.turnId === active.turnId)
     ) {
-      finishActive(record);
+      pendingFinal = record;
       continue;
     }
     if (
-      active &&
+      active && !pendingFinal &&
       (
         /"type"\s*:\s*"turn_context"/.test(line) || USAGE_RECORD_PATTERN.test(line)
       )
@@ -1061,18 +1098,29 @@ class CodexActiveTaskReader {
     if (!cached || cached.contextKey !== contextKey) {
       const summary = summarizeTaskWindow(window.lines, now, metadata);
       const priorTerminals = [];
-      let segmentStart = 0;
+      let segmentStart = 0, provisional = null;
       const terminalIndices = [];
       window.lines.forEach((line, index) => {
         const record = parseRelevantRecord(line);
-        if (record?.kind === "task_started") segmentStart = index;
-        if (record && ["task_complete", "turn_aborted"].includes(record.kind)) terminalIndices.push({ index, segmentStart });
+        if (record?.kind === "task_started") {
+          if (provisional) terminalIndices.push(provisional);
+          segmentStart = index; provisional = null;
+        }
+        if (record?.kind === "user_input") provisional = null;
+        if (record?.finalAnswer) provisional = { index, segmentStart };
+        else if (record && ["task_complete", "turn_aborted"].includes(record.kind)) {
+          terminalIndices.push({ index, segmentStart }); provisional = null;
+        }
       });
       for (const entry of terminalIndices.slice(-MAX_CANDIDATE_FILES)) {
         const prior = summarizeTaskWindow(window.lines.slice(entry.segmentStart, entry.index + 1), now, {
-          ...metadata, appliedTier: appliedTierBefore(window.lines, entry.segmentStart)
+          ...metadata, appliedTier: appliedTierBefore(window.lines, entry.segmentStart, metadata.threadId) ?? metadata.appliedTier
         }).terminalTask;
-        if (prior) priorTerminals.push(prior);
+        if (prior) {
+          const trigger = parseRelevantRecord(window.lines[entry.segmentStart]);
+          if (trigger?.resumesInterrupted && priorTerminals.at(-1)?.outcome === "manual-interrupted") prior.continuationOf = priorTerminals.at(-1).id;
+          priorTerminals.push(prior);
+        }
       }
       cached = { contextKey, summary, priorTerminals };
       this.windowComputations.set(window.lines, cached);
@@ -1243,6 +1291,7 @@ class CodexActiveTaskReader {
       .slice(0, MAX_CANDIDATE_FILES);
     const tasks = [];
     const terminalTasks = [];
+    const ownerEvidence = new Map();
     const lifecycleParts = [];
     let scannedBytes = 0;
     let truncated = inventory.length > MAX_CANDIDATE_FILES;
@@ -1263,11 +1312,21 @@ class CodexActiveTaskReader {
         continue;
       }
       scannedBytes += window.bytesRead;
+      const goalThreadId = [window.threadId, window.parentThreadId, window.sessionId].find(id => goalContexts.has(id));
+      const goal = goalContexts.get(goalThreadId);
       const { summary, priorTerminals } = this.summarizeCachedWindow(window, now, {
-        partial: window.partial, projectName: window.projectName,
-        taskKind: window.taskKind, parentThreadId: window.parentThreadId,
-        ...(goalContexts.get(window.threadId) || goalContexts.get(window.parentThreadId) || {})
+        partial: window.partial, projectName: window.projectName, appliedTier: window.appliedTier,
+        threadId: window.threadId, taskKind: window.taskKind, parentThreadId: window.parentThreadId,
+        ...(goal ? { ...goal, goalThreadId, goalId: goal.goalId || goalThreadId } : {})
       });
+      if (goal && window.threadId === goalThreadId) {
+        const latest = summary.task || summary.terminalTask;
+        const tier = appliedTierBefore(window.lines, window.lines.length, goalThreadId) || latest?.telemetry?.serviceTier || window.appliedTier;
+        const observed = latestTimestampMsFromLines(window.lines) ?? file.mtimeMs;
+        if (!ownerEvidence.has(goalThreadId) || observed > ownerEvidence.get(goalThreadId).observed) {
+          ownerEvidence.set(goalThreadId, { observed, projectName: window.projectName, serviceTier: tier });
+        }
+      }
       if (window.partial && (!summary.terminalTask?.explicitTerminal || this.observedRolloutTurns.has(fileIdentity))) truncated = true;
       terminalTasks.push(...priorTerminals);
       if (summary.task?.id) this.observedRolloutTurns.set(fileIdentity, summary.task.id);
@@ -1330,6 +1389,10 @@ class CodexActiveTaskReader {
     const uniqueTerminals = new Map();
     for (const task of terminalTasks) uniqueTerminals.set(task.id || `${task.projectName}:${task.startedAt}`, task);
     const sortedTerminals = [...uniqueTerminals.values()].sort((left, right) => right.completedAt - left.completedAt);
+    const goals = [...goalContexts].map(([threadId, goal]) => ({
+      ...normalizeTaskContext({ ...goal, goalId: goal.goalId || threadId, goalThreadId: threadId, threadId }),
+      ...ownerEvidence.get(threadId)
+    }));
     const lifecycleFingerprint = lifecycleParts.sort().join("|");
     let history;
     try {
@@ -1340,6 +1403,7 @@ class CodexActiveTaskReader {
     return {
       available: true,
       tasks,
+      goals,
       terminalTasks: sortedTerminals.slice(0, MAX_CANDIDATE_FILES),
       history,
       count: tasks.length,
@@ -1394,22 +1458,42 @@ function normalizeActiveTaskResult(raw, now = Date.now()) {
     .map(normalizeTerminalTask)
     .filter(Boolean)
     .slice(0, MAX_CANDIDATE_FILES);
+  const goals = (Array.isArray(raw.goals) ? raw.goals : []).slice(0, 256).map(goal => ({
+    ...normalizeTaskContext(goal), projectName: normalizeProjectName(goal.projectName), serviceTier: normalizeServiceTier(goal.serviceTier)
+  })).filter(goal => goal.goalId && goal.goalStatus);
+  const goalById = new Map(goals.map(goal => [goal.goalId, goal]));
+  for (const task of tasks) {
+    const goal = goalById.get(task.goalId);
+    if (goal?.serviceTier && task.threadId === goal.goalThreadId && !task.telemetry?.serviceTier) {
+      task.telemetry = normalizeTaskTelemetry({ ...task.telemetry, serviceTier: goal.serviceTier });
+    }
+  }
   const orderedCompletions = terminalTasks.filter(task => task.outcome === "completed")
     .sort((left, right) => right.completedAt - left.completedAt);
   const measured = orderedCompletions.find(task => Number.isFinite(task.telemetry?.firstTokenMs));
   const streamed = orderedCompletions.find(task => Number.isFinite(task.telemetry?.streamingDurationMs));
+  const runningOwner = tasks.filter(task => task.taskKind !== "subagent").sort((a, b) => b.startedAt - a.startedAt)[0];
+  const runningChild = tasks.at(-1);
+  const waitingGoal = !runningOwner && (runningChild ? goalById.get(runningChild.goalId) :
+    goals.filter(goal => goal.goalStatus === "active").sort((a,b) => b.goalUpdatedAtMs - a.goalUpdatedAtMs)[0]);
+  const goalBoard = waitingGoal?.goalStatus === "active" ? {
+    ...waitingGoal, id: "goal:" + waitingGoal.goalId, isGoalSummary: true,
+    startedAt: Math.floor((waitingGoal.goalCreatedAtMs || waitingGoal.goalUpdatedAtMs) / 1000),
+    telemetry: normalizeTaskTelemetry({ serviceTier: waitingGoal.serviceTier })
+  } : null;
   const historySnapshot = raw.history?.available
     ? normalizeTaskHistorySnapshot(raw.history, null, now)
     : null;
   return {
     available: true,
     tasks,
+    goals,
     terminalTasks,
     lastMeasuredFirstToken: measured ? { ms: measured.telemetry.firstTokenMs,
       endedAt: measured.endedAt, projectName: measured.projectName } : null,
     lastStreamingTiming: streamed ? { ms: streamed.telemetry.streamingDurationMs,
       kind: streamed.telemetry.streamingDurationKind, endedAt: streamed.endedAt, projectName: streamed.projectName } : null,
-    latestTask: tasks.slice().sort((left, right) => right.startedAt - left.startedAt)[0] ||
+    latestTask: runningOwner || goalBoard || runningChild ||
       terminalTasks.filter(task => task.outcome === "completed")
         .sort((left, right) => right.completedAt - left.completedAt)[0] || null,
     history: historySnapshot

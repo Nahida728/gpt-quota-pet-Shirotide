@@ -59,6 +59,7 @@ class RealtimeSync {
       const stableTask = task => { const { elapsedSeconds, ...stable } = task; return stable; };
       const fingerprint = JSON.stringify({
         tasks: (result.tasks || []).map(stableTask), latestTask: result.latestTask,
+        goals: result.goals, nestedSteps: result.nestedSteps, continuedTurnIds: result.continuedTurnIds,
         lastMeasuredFirstToken: result.lastMeasuredFirstToken,
         lastStreamingTiming: result.lastStreamingTiming,
         pendingTasks: result.pendingTasks, available: result.available, truncated: result.truncated,

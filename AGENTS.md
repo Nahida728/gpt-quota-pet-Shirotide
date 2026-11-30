@@ -1208,3 +1208,10 @@ than assuming a launch replaced an older single-instance process.
   list basis; do not infer holiday discounts. Disclose regional, accelerated,
   reseller, tool and timed-cache-storage exclusions. Unpublished cache rates
   display unavailable, not zero. Show sufficient decimal precision for rates.
+
+## 2.0.11 task hierarchy and companion ordering
+
+- Keep the goal ID, owner thread, root and parent turn IDs distinct. Use the goal database transition for a goal handoff. Count physical turns in the historical ledger and concurrency. A goal container adds neither usage nor a concurrent worker. Preserve historical conversations as children and take the goal tier from the owner's newest evidence across rollout copies.
+- A same-turn user input invalidates a provisional final answer. Honor explicit continuation attribution across samples, including a resumed interruption. User text and goal objectives stay outside task IPC.
+- Display the pricing multiplier beside concurrency. Speed ink, cost ink and circular accelerating particles have separate styles. Reduced motion retains both labels.
+- On Windows a topmost bit alone does not establish the pet's order among peers. Check overlapping, visible Codex windows above the pet while the preference is enabled and the pet is visible. Repair only the pet's HWND without activation.

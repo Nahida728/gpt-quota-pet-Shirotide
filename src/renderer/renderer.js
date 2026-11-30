@@ -167,7 +167,7 @@ const i18n = {
     pricingUnavailable: "价目表暂不可用",
     taskSearch: "搜索项目或模型",
     taskDetails: "任务详情",
-    taskOutcomes: "已完成 {completed} · 手动中断 {manual} · 异常中断 {abnormal} · 目标步骤结束 {managed}",
+    taskOutcomes: "按对话轮次统计 · 已完成 {completed} · 手动中断 {manual} · 异常中断 {abnormal} · 目标步骤结束 {managed}",
     noMatchingTasks: "没有符合当前筛选条件的任务。",
     backgroundInvalidDimensions: "图片无法读取，或超过 16000 像素边长 / 4000 万像素限制。",
     backgroundSaving: "正在保存图片…",
@@ -272,6 +272,9 @@ const i18n = {
     taskSortCost: "按金额",
     taskSortDuration: "按时长",
     taskKindGoal: "大目标 /goal",
+    taskConversation: "对话",
+    taskParentConversation: "父对话",
+    taskPriceFactor: "计价 ×{n}",
     taskKindSubagent: "子智能体",
     taskKindTask: "任务",
     taskManagedStopped: "目标阶段停止",
@@ -742,7 +745,7 @@ const i18n = {
     pricingUnavailable: "Price catalog unavailable",
     taskSearch: "Search project or model",
     taskDetails: "Task details",
-    taskOutcomes: "Completed {completed} · Manually interrupted {manual} · Abnormally interrupted {abnormal} · Goal steps stopped {managed}",
+    taskOutcomes: "By conversation turn · Completed {completed} · Manually interrupted {manual} · Abnormally interrupted {abnormal} · Goal steps stopped {managed}",
     noMatchingTasks: "No tasks match the current filters.",
     backgroundInvalidDimensions: "Image is invalid or exceeds 16,000 pixels per side / 40 million pixels.",
     backgroundSaving: "Saving image…",
@@ -847,6 +850,9 @@ const i18n = {
     taskSortCost: "By cost",
     taskSortDuration: "By duration",
     taskKindGoal: "Goal /goal",
+    taskConversation: "Conversation",
+    taskParentConversation: "Parent conversation",
+    taskPriceFactor: "Price ×{n}",
     taskKindSubagent: "Subagent",
     taskKindTask: "Task",
     taskManagedStopped: "Goal step stopped",
@@ -1264,6 +1270,7 @@ let tokenChartAnimationFrame = null;
 let tokenChartAnimationActive = false;
 let tokenChartHoverIndex = null;
 let activeTasks = [];
+let taskGoals = [], nestedTaskSteps = [];
 let latestPerformanceTask = null;
 let lastMeasuredFirstToken = null;
 let lastStreamingTiming = null;
@@ -1666,7 +1673,7 @@ function closeTaskDetail() {
 }
 function renderTaskDetail() {
   if (!selectedTaskIdentity) return;
-  const task = [...activeTasks,...pendingTasks].find(task=>activeTaskIdentity(task)===selectedTaskIdentity);
+  const task = [...activeTasks,...pendingTasks,...nestedTaskSteps].find(task=>activeTaskIdentity(task)===selectedTaskIdentity);
   if (!task) { closeTaskDetail(); return; }
   const active=activeTasks.includes(task);
   elements.taskDetailTitle.textContent=task.projectName || t("activeTaskProjectFallback");
@@ -3275,11 +3282,18 @@ function closeTokenCost() {
   );
 }
 
-function setTaskSpeedLabel(node, tier) {
-  const multiplier = tier === "Fast" ? 2 : tier === "UltraFast" ? 6 : 1;
-  node.textContent = multiplier > 1 ? tier + " ×" + multiplier : tier || "—";
-  if (multiplier > 1) node.dataset.speed = tier;
-  else delete node.dataset.speed;
+function setTaskSpeedLabel(node, tier, price = false) {
+  const boosted = tier === "Fast" || tier === "UltraFast";
+  const text = price ? t("taskPriceFactor", { n: tier === "UltraFast" ? 6 : 2 }) : tier || "—";
+  if (price) node.hidden = !boosted;
+  if (node.dataset.speed === tier && boosted && node.firstElementChild?.textContent === text) return;
+  node.replaceChildren();
+  if (!boosted) { delete node.dataset.speed; node.textContent = price ? "" : text; return; }
+  node.dataset.speed = tier;
+  const ink = document.createElement("b"); ink.className = "speed-ink"; ink.textContent = text;
+  const sparks = document.createElement("i"); sparks.className = "speed-particles"; sparks.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 6; i++) sparks.append(document.createElement("i"));
+  node.append(ink, sparks);
 }
 
 function appendTaskSpeed(node, task) {
@@ -3351,6 +3365,11 @@ function pendingTaskStatusKey(task) {
 }
 
 function queueTaskHandoffs(result) {
+  const continued = new Set(result?.continuedTurnIds || []);
+  if (continued.size) {
+    pendingTasks = pendingTasks.filter(task => !continued.has(task.id));
+    for (const turnId of continued) queuedTaskHandoffs.delete("id:" + turnId);
+  }
   const incoming = result?.pendingTasks ?? result?.completedTasks;
   for (const task of Array.isArray(incoming) ? incoming : []) {
     const identity = activeTaskIdentity(task);
@@ -3664,12 +3683,12 @@ function appendTaskContext(item, task, pending = false) {
   meta.className = "task-context";
   const kind = document.createElement("span");
   kind.className = "task-kind";
-  kind.textContent = t(task.taskKind === "subagent" ? "taskKindSubagent" : task.goalStatus ? "taskKindGoal" : "taskKindTask");
+  kind.textContent = t(task.isGoalSummary ? "taskKindGoal" : task.taskKind === "subagent" ? "taskKindSubagent" : "taskConversation");
   const identity = document.createElement("small");
   identity.textContent = t("taskIdentity", { id: task.id?.slice(0, 8) || "—", time: formatDate(pending ? task.endedAt || task.completedAt / 1000 : task.startedAt, true) });
   meta.append(kind, identity);
   item.append(meta);
-  if (task.goalStatus) {
+  if (task.goalStatus && (task.isGoalSummary || item === elements.taskDetailContent)) {
     const goal = document.createElement("small");
     goal.className = "task-goal-state";
     const key = { active: "taskGoalActive", paused: "taskGoalPaused", blocked: "taskGoalBlocked", complete: "taskGoalComplete" }[task.goalStatus] || "taskGoalLimited";
@@ -3720,6 +3739,38 @@ function createTaskModelRows(task) {
   return list;
 }
 
+function createTaskTreeCard(task, running, handoff) {
+  const item = document.createElement("article");
+  item.className = running ? "active-task-item is-running" : "active-task-item is-completed is-" + normalizePendingTaskOutcome(task.outcome);
+  const heading = document.createElement("div"); heading.className = "active-task-item-heading";
+  const project = document.createElement("strong"); project.textContent = task.projectName || t("activeTaskProjectFallback");
+  const status = document.createElement("span"); status.textContent = t(running ? "activeTaskRunningStatus" : pendingTaskStatusKey(task));
+  heading.append(project, status); appendTaskSpeed(heading, task); item.append(heading);
+  appendTaskContext(item, task, !running);
+  const stats = document.createElement("div"); stats.className = "active-task-item-stats";
+  appendActiveTaskStat(stats, t("activeTaskTimeLabel"), formatTaskDuration(running ? getTaskElapsedSeconds(task) : task.elapsedSeconds),
+    running ? activeTasks.indexOf(task) : null);
+  appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
+  item.append(stats, createTaskModelRows(task));
+  if (task.hasUnpricedModels || task.partial) {
+    const note = document.createElement("small"); note.className = "active-task-note";
+    note.textContent = [task.hasUnpricedModels && t("activeTaskUnpriced"), task.partial && t("activeTaskPartialCost")].filter(Boolean).join(" · ");
+    item.append(note);
+  }
+  const details = document.createElement("button"); details.type = "button"; details.className = "text-button";
+  details.textContent = t("taskDetails"); details.dataset.taskDetailId = activeTaskIdentity(task); item.append(details);
+  if (handoff) {
+    const actions = document.createElement("div"); actions.className = "active-task-completed-actions";
+    for (const [action, label, style] of [["return","activeTaskReturnCodex","active-task-return"],["confirm","activeTaskConfirm","primary active-task-confirm"]]) {
+      const button = document.createElement("button"); button.type = "button"; button.className = "glass-button " + style;
+      button.dataset.pendingTaskAction = action; button.dataset.pendingTaskIndex = String(pendingTasks.indexOf(task));
+      button.dataset.pendingTaskId = activeTaskIdentity(task); button.textContent = t(label); actions.append(button);
+    }
+    item.append(actions);
+  }
+  return item;
+}
+
 function renderActiveTaskDetails() {
   const previousScroll = elements.activeTaskList.scrollTop;
   const pageScroll = document.getElementById("workspaceContent").scrollTop;
@@ -3734,125 +3785,93 @@ function renderActiveTaskDetails() {
   renderActiveTaskRecords();
   elements.confirmAllTasks.disabled = !pendingTasks.some(task => task.outcome === "completed");
 
-  const runningVisible = activeTasks.some(task => taskVisible(task, false));
-  const pendingVisible = pendingTasks.some(task => taskVisible(task, true));
-  if (!runningVisible && !pendingVisible) {
-    const empty = document.createElement("div");
-    empty.className = "active-task-empty";
-    empty.textContent = t(activeTasks.length || pendingTasks.length ? "taskNoFilterMatch"
-      : activeTasksAvailable ? "activeTaskEmptyDetail" : "activeTaskUnavailable");
-    elements.activeTaskList.append(empty);
-    return;
+  const rows = new Map();
+  for (const task of [...activeTasks, ...pendingTasks, ...nestedTaskSteps]) {
+    const key = activeTaskIdentity(task);
+    if (!rows.has(key)) rows.set(key, { task, children: [] });
   }
-
-  if (runningVisible) {
-    const runningHeading = document.createElement("h3");
-    runningHeading.className = "active-task-list-section";
-    runningHeading.textContent = t("activeTaskRunningSection");
-    elements.activeTaskList.append(runningHeading);
-  }
-  activeTasks.forEach((task, index) => {
-    if (!taskVisible(task, false)) return;
-    const item = document.createElement("article");
-    item.className = "active-task-item is-running";
-
-    const heading = document.createElement("div");
-    heading.className = "active-task-item-heading";
-    const projectName = document.createElement("strong");
-    projectName.textContent = task.projectName || t("activeTaskProjectFallback");
-    const status = document.createElement("span");
-    status.textContent = t("activeTaskRunningStatus");
-    heading.append(projectName, status);
-    appendTaskSpeed(heading, task);
-
-    const stats = document.createElement("div");
-    stats.className = "active-task-item-stats";
-    appendActiveTaskStat(
-      stats,
-      t("activeTaskTimeLabel"),
-      formatTaskDuration(getTaskElapsedSeconds(task)),
-      index
-    );
-    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
-
-    const models = createTaskModelRows(task);
-
-    item.append(heading);
-    appendTaskContext(item, task);
-    item.append(stats, models);
-    if (task.hasUnpricedModels || task.partial) {
-      const note = document.createElement("small");
-      note.className = "active-task-note";
-      note.textContent = [
-        task.hasUnpricedModels ? t("activeTaskUnpriced") : null,
-        task.partial ? t("activeTaskPartialCost") : null
-      ].filter(Boolean).join("; ");
-      item.append(note);
+  const byTurn = new Map([...rows.values()].filter(row => row.task.id).map(row => [row.task.id, row]));
+  const groups = new Map(taskGoals.map(goal => [goal.goalId, { goal, children: [] }]));
+  const roots = [], missingParents = new Map();
+  for (const row of rows.values()) {
+    const task = row.task;
+    let parent = null;
+    if (!task.isGoalSummary && (task.parentThreadId || task.parentTurnId)) {
+      for (const link of [task.parentTurnId, task.rootTurnId]) {
+        const candidate = byTurn.get(link);
+        if (candidate && candidate !== row && (!task.parentThreadId || candidate.task.threadId === task.parentThreadId ||
+            (link === task.rootTurnId && candidate.task.taskKind !== "subagent"))) { parent = candidate; break; }
+      }
+      if (!parent && task.parentThreadId) {
+        const matches = [...rows.values()].filter(candidate => candidate.task.threadId === task.parentThreadId &&
+          candidate.task.startedAt <= task.startedAt && (!candidate.task.endedAt || candidate.task.endedAt >= task.startedAt));
+        if (matches.length === 1) parent = matches[0];
+      }
     }
-    const details = document.createElement("button"); details.type = "button"; details.className = "text-button"; details.textContent = t("taskDetails");
-    details.dataset.taskDetailId = activeTaskIdentity(task); item.append(details);
-    elements.activeTaskList.append(item);
-  });
-
-  if (pendingVisible) {
-    const pendingHeading = document.createElement("h3");
-    pendingHeading.className = "active-task-list-section";
-    pendingHeading.textContent = t("activeTaskPendingSection");
-    elements.activeTaskList.append(pendingHeading);
+    if (parent && parent.task.startedAt <= task.startedAt) {
+      let ancestor = parent;
+      while (ancestor && ancestor !== row) ancestor = ancestor.parent;
+      if (!ancestor) { row.parent = parent; parent.children.push(row); continue; }
+    }
+    const group = groups.get(task.goalId);
+    const siblings = group?.children || roots;
+    if (group && task.isGoalSummary) { group.summary = row; continue; }
+    const missingId = task.parentTurnId || (task.rootTurnId !== task.id && task.rootTurnId) || task.parentThreadId;
+    if (task.taskKind === "subagent" && missingId) {
+      const key = JSON.stringify([task.goalId, missingId]);
+      if (!missingParents.has(key)) {
+        const stub = { missingId, children: [] };
+        missingParents.set(key, stub); siblings.push(stub);
+      }
+      missingParents.get(key).children.push(row);
+    } else siblings.push(row);
   }
-  pendingTasks.forEach((task, index) => {
-    if (!taskVisible(task, true)) return;
-    const item = document.createElement("article");
-    item.className = [
-      "active-task-item",
-      "is-completed",
-      `is-${normalizePendingTaskOutcome(task.outcome)}`
-    ].join(" ");
-
-    const heading = document.createElement("div");
-    heading.className = "active-task-item-heading";
-    const projectName = document.createElement("strong");
-    projectName.textContent = task.projectName || t("activeTaskProjectFallback");
-    const status = document.createElement("span");
-    status.textContent = t(pendingTaskStatusKey(task));
-    heading.append(projectName, status);
-    appendTaskSpeed(heading, task);
-
-    const stats = document.createElement("div");
-    stats.className = "active-task-item-stats";
-    appendActiveTaskStat(
-      stats,
-      t("activeTaskTimeLabel"),
-      formatTaskDuration(task.elapsedSeconds)
-    );
-    appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
-
-    const actions = document.createElement("div");
-    actions.className = "active-task-completed-actions";
-    const returnButton = document.createElement("button");
-    returnButton.className = "glass-button active-task-return";
-    returnButton.type = "button";
-    returnButton.dataset.pendingTaskAction = "return";
-    returnButton.dataset.pendingTaskIndex = String(index);
-    returnButton.dataset.pendingTaskId = activeTaskIdentity(task);
-    returnButton.textContent = t("activeTaskReturnCodex");
-    const confirmButton = document.createElement("button");
-    confirmButton.className = "glass-button primary active-task-confirm";
-    confirmButton.type = "button";
-    confirmButton.dataset.pendingTaskAction = "confirm";
-    confirmButton.dataset.pendingTaskIndex = String(index);
-    confirmButton.dataset.pendingTaskId = activeTaskIdentity(task);
-    confirmButton.textContent = t("activeTaskConfirm");
-    actions.append(returnButton, confirmButton);
-    item.append(heading);
-    appendTaskContext(item, task, true);
-    const details = document.createElement("button"); details.type = "button"; details.className = "text-button"; details.textContent = t("taskDetails");
-    details.dataset.taskDetailId = activeTaskIdentity(task);
-    item.append(stats, createTaskModelRows(task), details, actions);
-    elements.activeTaskList.append(item);
-  });
-  if (!elements.activeTaskList.querySelector(".active-task-item")) {
-    const empty = document.createElement("p"); empty.className = "active-task-empty"; empty.textContent = t("noMatchingTasks"); elements.activeTaskList.append(empty);
+  function branch(row) {
+    const { task } = row;
+    const children = row.children.map(branch).filter(Boolean);
+    if (row.missingId) {
+      if (!children.length) return null;
+      const group = document.createElement("div"); group.className = "task-tree-branch";
+      const heading = document.createElement("small"); heading.textContent = t("taskParentConversation") + " · " + row.missingId.slice(0,8);
+      const list = document.createElement("div"); list.className = "task-tree-children"; list.append(...children);
+      group.append(heading,list); return group;
+    }
+    const running = activeTasks.includes(task), handoff = pendingTasks.includes(task);
+    if (!children.length && (!taskVisible(task, !running) || (elements.taskFilter.value === "pending" && !handoff))) return null;
+    const item = createTaskTreeCard(task, running, handoff);
+    if (!children.length) return item;
+    const wrap = document.createElement("div"); wrap.className = "task-tree-branch";
+    const list = document.createElement("div"); list.className = "task-tree-children";
+    list.append(...children); wrap.append(item, list); return wrap;
+  }
+  for (const { goal, children, summary } of groups.values()) {
+    const entries = children.map(branch).filter(Boolean);
+    const finished = summary && branch(summary);
+    const query = elements.taskSearch.value.trim().toLowerCase();
+    const matches = !query || String(goal.projectName || "").toLowerCase().includes(query);
+    if (!entries.length && !finished && !(goal.goalStatus === "active" && matches && ["all","goal","running"].includes(elements.taskFilter.value))) continue;
+    const section = document.createElement("section"); section.className = "task-tree-group";
+    const heading = document.createElement("div"); heading.className = "task-tree-heading";
+    const title = document.createElement("strong"); title.textContent = goal.projectName || t("taskKindGoal");
+    const state = document.createElement("span");
+    state.textContent = t(({ active:"taskGoalActive", complete:"taskGoalComplete", paused:"taskGoalPaused", blocked:"taskGoalBlocked" })[goal.goalStatus] || "taskGoalLimited");
+    heading.append(title, state); appendTaskSpeed(heading,{telemetry:{serviceTier:goal.serviceTier}});
+    const usage = document.createElement("small");
+    usage.textContent = t("goalUsage", { tokens:formatTokenCount(goal.goalTokensUsed), time:goal.goalTimeUsedSeconds == null ? "—" : formatTaskDuration(goal.goalTimeUsedSeconds) });
+    heading.append(usage); section.append(finished || heading);
+    if (entries.length) {
+      const list = document.createElement("div"); list.className = "task-tree-children"; list.append(...entries); section.append(list);
+    }
+    elements.activeTaskList.append(section);
+  }
+  for (const row of roots) {
+    const entry = branch(row);
+    if (entry) elements.activeTaskList.append(entry);
+  }
+  if (!elements.activeTaskList.childElementCount) {
+    const empty = document.createElement("p"); empty.className = "active-task-empty";
+    empty.textContent = t(rows.size ? "taskNoFilterMatch" : activeTasksAvailable ? "activeTaskEmptyDetail" : "activeTaskUnavailable");
+    elements.activeTaskList.append(empty);
   }
   elements.activeTaskList.scrollTop = previousScroll;
   if (!elements.activeTaskModal.hidden) document.getElementById("workspaceContent").scrollTop = pageScroll;
@@ -3907,6 +3926,7 @@ function renderTaskPerformance(task = latestPerformanceTask) {
     ? `${streamEvidence} ${t("taskPreviousStreamHint", { project: priorStream.projectName || t("activeTaskProjectFallback"), time: formatDate(priorStream.endedAt) })}`
     : streamEvidence;
   setTaskSpeedLabel(elements.latestTaskServiceTier, telemetry.serviceTier);
+  setTaskSpeedLabel(document.getElementById("taskPriceFactor"), telemetry.serviceTier, true);
   elements.latestTaskServiceTier.title = t("taskTierEvidence");
   const scope = t("taskTelemetryScope", { task: identity });
   elements.taskPerformance.removeAttribute("title");
@@ -3916,6 +3936,10 @@ function renderTaskPerformance(task = latestPerformanceTask) {
 
 function renderActiveTasks(result = {}) {
   activeTasksAvailable = Boolean(result.available);
+  if (activeTasksAvailable) {
+    taskGoals = result.goals || [];
+    nestedTaskSteps = result.nestedSteps || [];
+  }
   activeTasksTruncated = Boolean(result.truncated);
   activeTasks = activeTasksAvailable && Array.isArray(result.tasks)
     ? result.tasks.slice().sort((left, right) => left.startedAt - right.startedAt)

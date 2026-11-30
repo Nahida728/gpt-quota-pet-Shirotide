@@ -64,6 +64,30 @@ function turnContext(model) {
   return JSON.stringify({ type: "turn_context", payload: { model } });
 }
 
+test("same-turn steering supersedes a provisional final and resumed turns retain attribution across compact reads", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "steered-turn-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "live.jsonl"), now = Math.floor(Date.now()/1000);
+  const start = JSON.parse(taskStarted("first", now-6));
+  start.payload.root_turn_id = "first";
+  const events = [sessionMeta("C:/test/project"), JSON.stringify(start),
+    JSON.stringify({ type:"response_item", timestamp:new Date((now-4)*1000).toISOString(),payload:{ role:"assistant",phase:"final_answer" } }),
+    JSON.stringify({ type:"event_msg",payload:{type:"item_completed",turn_id:"first",item:{type:"UserMessage",content:"private guidance"}} })];
+  fs.writeFileSync(file, events.join("\n")+"\n");
+  const reader = new CodexActiveTaskReader({sessionsRoot:root,goalContextReader:()=>new Map()});
+  reader.readHistory = async () => null;
+  const guided = await reader.read(now*1000);
+  assert.equal(guided.tasks[0].id,"first");
+  assert.equal(guided.terminalTasks.length,0);
+  const next = JSON.parse(taskStarted("second",now+1));
+  next.payload.turn_attribution = {turn_trigger:"resume_interrupted_task",root_turn_id:"second",parent_turn_id:null};
+  fs.appendFileSync(file,[turnAborted("first",now-6,now),JSON.stringify(next)].join("\n")+"\n");
+  const resumed = await reader.read((now+2)*1000);
+  assert.equal(resumed.tasks[0].continuationOf,"first");
+  assert.equal(resumed.tasks[0].rootTurnId,"second");
+  assert.doesNotMatch(JSON.stringify(resumed),/private guidance/);
+});
+
 test("running goals and subagents expose live multi-model telemetry and goal totals independently", () => {
   const lines = [sessionMeta("C:\\Workspace\\Project"), taskStarted("goal-turn", 100), turnContext("gpt-5.6-sol"), tokenCount(100, 40, 10),
     turnContext("gpt-6.1-sol"), tokenCount(200, 80, 20)];

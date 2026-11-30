@@ -37,7 +37,7 @@ function translatePet(buffer, point) {
 function repairPetTopmost(buffer) {
   if (process.platform !== 'win32' || !Buffer.isBuffer(buffer) || buffer.length < 4) return;
   const api = nativeApi(), hwnd = handle(buffer);
-  if (hwnd && api.valid(hwnd) && !(api.style(hwnd, -20) & 0x8)) {
+  if (hwnd && api.valid(hwnd) && (!(api.style(hwnd, -20) & 0x8) || require("./codex-window-focus").codexCoversPet(hwnd))) {
     // HWND_TOPMOST, without moving, sizing, activating or changing owner order.
     api.position(hwnd, BigInt.asUintN(buffer.length * 8, -1n), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200);
   }

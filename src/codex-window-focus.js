@@ -31,6 +31,7 @@ function loadNative() {
     ),
     GetWindowRect: user32.func("bool __stdcall GetWindowRect(HWND, _Out_ RECT *)"),
     GetForegroundWindow: user32.func("HWND __stdcall GetForegroundWindow()"),
+    GetWindow: user32.func("HWND __stdcall GetWindow(HWND, uint32_t)"),
     GetWindowThreadProcessId: user32.func(
       "DWORD __stdcall GetWindowThreadProcessId(HWND, _Out_ DWORD *)"
     ),
@@ -94,6 +95,22 @@ function listCodexWindows() {
   return candidates;
 }
 
+// Windows keeps a separate ordering among topmost windows. Compare only
+// overlapping, visible desktop windows belonging to the installed Codex app.
+function codexCoversPet(pet, matches = (api, peer) => isTrustedCodexExecutable(readProcessImagePath(api, peer))) {
+  const api = loadNative(), bounds = {};
+  if (!api.GetWindowRect(pet, bounds)) return false;
+  for (let peer = pet, i = 0; i < 128; i++) {
+    peer = api.GetWindow(peer, 3); // GW_HWNDPREV is above the supplied HWND
+    if (!peer) return false;
+    if (!api.IsWindowVisible(peer) || api.IsIconic(peer)) continue;
+    const box = {};
+    if (api.GetWindowRect(peer, box) && box.right > bounds.left && box.left < bounds.right &&
+        box.bottom > bounds.top && box.top < bounds.bottom && matches(api, peer)) return true;
+  }
+  return false;
+}
+
 function selectCodexWindow(candidates) {
   return (Array.isArray(candidates) ? candidates : [])
     .filter(candidate => candidate?.hwnd && candidate.visible)
@@ -129,6 +146,8 @@ function focusCodexWindow() {
 }
 
 module.exports = {
+  codexCoversPet,
+  listCodexWindows,
   focusCodexWindow,
   isTrustedCodexExecutable,
   selectCodexWindow

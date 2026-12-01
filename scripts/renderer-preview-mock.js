@@ -240,6 +240,8 @@ const snapshot = {
     observedAt: Date.now(),
     pricingDate: "2026-07-26",
     pendingTasks: previewCompletedTasks,
+    historyCostPerSecond: previewCompletedTasks.length
+      ? previewCompletedTasks[0].estimatedCostUsd / previewCompletedTasks[0].elapsedSeconds : null,
     records: {
       longestElapsedSeconds: 16_269,
       highestEstimatedCostUsd: 27.768285,
@@ -259,15 +261,12 @@ const snapshot = {
     planType: "plus",
     weeklyProjection: params.get("fiveHour") === "1" ? { available: true, remainingPercent: 75.4,
       fiveHourDelta: 20, weeklyDelta: 4, fiveResetAt: nowSeconds + 3600,
-      weeklyResetAt: nowSeconds + 4 * 86400 } : { available: false, reason: "unavailable" },
+      weeklyResetAt: previewWeeklySample.weekly.resetsAt } : { available: false, reason: "unavailable" },
+    weeklyPace: previewWeeklySample.forecast,
     reserve: params.get("reserve") === "1" ? { remainingPercent: 63, usedPercent: 37, resetsAt: nowSeconds + 6 * 86400 } : null,
     windows: {
       fiveHour: params.get("fiveHour") === "1" ? { remainingPercent: 78, usedPercent: 22, resetsAt: nowSeconds + 3600 } : null,
-      weekly: {
-        remainingPercent: 91,
-        usedPercent: 9,
-        resetsAt: nowSeconds + 4 * 86_400 + 23 * 3_600
-      }
+      weekly: previewWeeklySample.weekly
     },
     resets: {
       availableCount: creditCount,
@@ -294,6 +293,12 @@ const snapshot = {
 };
 
 window.codexMonitor = {
+  readAccountProfile: async () => ({ email: "preview@example.com", avatar: null }),
+  syncAccountPicture: async () => ({ email: "preview@example.com", avatar: null }),
+  readNotifications: async () => ({ items: [], unread: 0, revision: 0 }),
+  onNotifications: () => () => {},
+  markNotificationsRead: async () => ({ items: [], unread: 0, revision: 1 }),
+  downloadMonitorUpdate: async version => ({ status: "ready", version, percent: 100 }),
   readQuota: async () => snapshot,
   readManualUsage: async () => previewManualUsage,
   saveManualUsage: async value => { previewManualUsage = window.UsageLedgers.normalizeManualLedger(value); return previewManualUsage; },
@@ -317,7 +322,7 @@ window.codexMonitor = {
   focusCodex: async () => true,
   openResetSource: async () => true,
   readSettings: async () => ({
-    monitorVersion: "2.0.0-rc.2",
+    monitorVersion: document.documentElement.dataset.previewVersion,
     petSettings: { size: 256, alwaysOnTop: true, bubbles: true, sound: false },
     language: params.get("lang") === "en" ? "en" : "zh",
     alwaysOnTop: true,

@@ -11,6 +11,7 @@ const KNOWN_PLAN_TYPES = new Set([
   "plus",
   "pro",
   "prolite",
+  "promax",
   "team",
   "self_serve_business_usage_based",
   "business",
@@ -23,6 +24,8 @@ const NON_SUBSCRIPTION_PLANS = new Set(["free", "unknown"]);
 
 function normalizePlanType(value) {
   const planType = String(value || "").trim().toLowerCase();
+  const numbered = /^pro[\s_-]*\$?(100|200|500)$/.exec(planType);
+  if (numbered) return { "100": "prolite", "200": "pro", "500": "promax" }[numbered[1]];
   return KNOWN_PLAN_TYPES.has(planType) ? planType : "unknown";
 }
 
@@ -128,7 +131,8 @@ function normalizeSubscriptionDetails(
   { planType, totalWorkDays } = {},
   nowSeconds = Math.floor(Date.now() / 1000)
 ) {
-  const normalizedPlan = normalizePlanType(planType || raw?.planType);
+  const livePlan = normalizePlanType(planType);
+  const normalizedPlan = livePlan === "unknown" ? normalizePlanType(raw?.planType) : livePlan;
   const activeStart = parseTimestamp(raw?.activeStart);
   const activeUntil = parseTimestamp(raw?.activeUntil);
   const lastCheckedAt = parseTimestamp(raw?.lastCheckedAt);

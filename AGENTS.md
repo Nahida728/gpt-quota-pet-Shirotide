@@ -37,7 +37,7 @@ The monitor must:
 
 - Show the 5-hour quota, remaining percentage, and scheduled recovery.
 - Show the weekly quota, remaining percentage, and scheduled recovery.
-- Show the GPT Reserve weekly quota as a third compact bar when the independent
+- Show GPT Reserve only on the quotas page when the independent
   `gpt-reserve` app-server bucket is present; never infer it from Codex usage.
 - Handle the official special state in which the 5-hour window is not returned.
 - Show every available reset credit, with localized type and its own expiry.
@@ -292,10 +292,16 @@ Renderer security settings are non-negotiable:
   large sizes and maximized state. Clamp to valid work areas including high-DPI
   and removed monitors. Never save minimized bounds. Smaller work areas may lower
   the fixed dimensions so controls remain reachable.
-- The overview occupies one screen without page scrolling. Trend/latest task are
-  the first analytics row; model composition/Codex tasks/reset signals are below.
-  The client update card lives in the sidebar above the instance entry. Secondary
-  pages retain scrolling. Bound main-card lists and expose all records in details.
+- The overview puts five-hour quota on the left, weekly quota on the right, and the current queue first. The 30-day
+  chart and lifetime account comparison sit beside latest-task telemetry and history.
+  The quota title and first window labels stay adjacent regardless of the queue length.
+  Share project, model/status, elapsed and cost columns across the queue. Size numeric
+  columns to their contents. On narrow cards put model/status below the project
+  for every row, including pending completions. The bottom row has two broad
+  panels for model composition and resets. Cost shares use only priced amounts. GPT Reserve has no overview placeholder. Show its independent
+  bucket on the quotas page only when supplied. Retain the six historical task metrics, model composition, available credits,
+  latest official reset, forecast probability and evidenced reset target on the overview. The sidebar
+  displays the Codex account and notification center. Client version history stays on the updates page.
 - Migrate window/appearance settings only. Keep appId, userData, quota-state,
   persistent model ledger, archive generations and business counters unchanged.
 - Six pages share one state/snapshot stream. Task cards use a compact grid with
@@ -313,7 +319,7 @@ Renderer security settings are non-negotiable:
   task outcomes/confirmation and telemetry fields available in both languages.
 - Compress card padding and summary heights rather than reducing readable text.
   Use shared SVG symbols with consistent stroke, viewBox and decorative semantics.
-- Overview ledger tiles use two metric columns below 1500 DIP. Verify real
+- The overview compares the official and combined populations in two aligned rows. Verify real
   billion-scale Token totals and four-digit USD amounts stay on one line at
   1200/1360 DIP; synthetic short values and overflow-only checks miss split digits.
 - Never use overflow:auto/scroll on numeric metric fields. It creates nested
@@ -391,6 +397,36 @@ Never claim native interaction verification from static source checks alone.
 - Retain a small duration tolerance for server variation.
 - Missing 5-hour data with valid weekly data is an official paused/disabled
   special state, not offline, not missing weekly data, and not itself a reset.
+- When a recognized Pro 100/200/500 plan has a valid weekly window and no five-hour
+  window, label the five-hour field as the Pro benefit. A supplied five-hour window
+  always shows its actual quota; other plans retain their paused status.
+- Estimate weekly depletion from the main weekly bucket independently of the
+  five-hour projection and public reset odds. Prefer the last six hours of
+  measured consumption once two observations span 30 minutes. Otherwise label
+  an estimate based on the elapsed weekly window as week to date. Never reuse
+  a declining counter or previous window. Only an observed zero balance is red.
+  A balance lasting to reset is green. Premature depletion within three days is
+  amber, and later premature depletion is blue. Offline/expired evidence waits
+  for a new read. Preserve the words and color of each severity in both languages.
+  Display the measurement interval and percentage points consumed per hour using
+  the same delta, duration and current balance that produced the forecast. Preview
+  fixtures must match the balance and official reset time shown on the quota bar.
+  Use a flowing gradient within each severity's hue and a soft breathing glow.
+  Keep collecting/offline neutral, respect reduced motion and Windows contrast themes.
+- Keep reset management, community reset odds and the weekly outlook in three
+  adjacent overview columns. Task history aligns the three cumulative metrics,
+  table headings and exact values to the same column starts. A stopwatch identifies
+  duration and stacked coins identify cost. Keep the average and maximum numeric.
+- The queue reserves its own speed-tier column, including when the model moves
+  below the project. Numeric quota fills use native progress values on both
+  pages. The reset hub reads the latest confirmed credit-consumption observation,
+  independently of public reset announcements. Center the alert within the weekly
+  column. Historical USD/s divides the sum of fully priced observed task costs by
+  the summed positive, known durations of those same tasks. Backfill readable
+  rollouts in bounded batches and preserve the cost/time pair across recovery.
+- Use the bundled Google Sans Flex Latin variable font for English, numerals and
+  chart labels in the workspace and pet. Keep Chinese on the system fallback;
+  package the original OFL with the font and load both UIs without a font service.
 - Preserve the most recent complete reset-credit details when a same-count server
   response temporarily contains only a count.
 - Validate numeric timestamps and percentages before rendering or comparing them.
@@ -987,6 +1023,16 @@ than assuming a launch replaced an older single-instance process.
 - Monitor self-updates use only Nahida728/gpt-quota-pet-Shirotide on GitHub. Stable
   installs exclude prereleases; beta installs can receive beta or stable upgrades.
   Never downgrade, accept draft releases, arbitrary URLs or asset-provided paths.
+- Scheduled checks fetch release metadata. Both NSIS and portable require an explicit,
+  version-bound download action before retrieving an executable. Legacy unapproved
+  staged executables cannot trigger the idle restart.
+- The sidebar shows the signed-in Codex email and account picture. Only the workspace
+  can request those two display fields. Keep identity out of logs, quota archives,
+  notifications and pet IPC. Fetch picture bytes without sending login headers
+  to image hosts. Show a local initial when no picture is available.
+- Feed the notification center from normalized credit, checkpoint and version events.
+  Persist read state independently of business ledgers. Compare fresh 24/48-hour
+  probabilities only within one forecast method and reset cycle.
 - NSIS uses electron-updater's verified update flow. Portable uses the exact x64
   asset and GitHub's SHA-256 digest, streamed size limits, a second pre-install
   hash check, and one hidden PowerShell handover copied outside ASAR. Paths come
@@ -1211,7 +1257,11 @@ than assuming a launch replaced an older single-instance process.
 
 ## 2.0.11 task hierarchy and companion ordering
 
+- Seed the visible task tree from active turns and their ancestors. Historical terminal scans still supply statistics. Completed internal steps belong to a live goal or retained handoff and support individual dismissal by turn identity across refreshes.
+- Child agents use compact cards inside their conversation. Boosted costs inherit the metric typography and align with the corresponding duration. Particle origins span the glyphs. Long dashboard timings use a clock format, and the metric grid reserves space for the adjacent tier.
+- The installed Codex client labels personal plan codes go, plus, prolite, pro and promax as Go, Plus, Pro 100, Pro 200 and Pro 500. Prefer a recognized live quota code and use the bounded login claim when it is missing. Both subscription surfaces use the same resolved plan.
+
 - Keep the goal ID, owner thread, root and parent turn IDs distinct. Use the goal database transition for a goal handoff. Count physical turns in the historical ledger and concurrency. A goal container adds neither usage nor a concurrent worker. Preserve historical conversations as children and take the goal tier from the owner's newest evidence across rollout copies.
 - A same-turn user input invalidates a provisional final answer. Honor explicit continuation attribution across samples, including a resumed interruption. User text and goal objectives stay outside task IPC.
-- Display the pricing multiplier beside concurrency. Speed ink, cost ink and circular accelerating particles have separate styles. Reduced motion retains both labels.
+- Display the pricing multiplier beside concurrency. Speed ink, cost ink and circular accelerating particles have separate styles. Emit sparks across the full label along parallel upper-right trajectories in both tier labels and pricing capsules. Reduced motion retains both labels.
 - On Windows a topmost bit alone does not establish the pet's order among peers. Check overlapping, visible Codex windows above the pet while the preference is enabled and the pet is visible. Repair only the pet's HWND without activation.

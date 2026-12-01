@@ -484,7 +484,7 @@ function historyRolloutFingerprint(file) {
   const mtimeMs = Math.max(0, Math.floor(Number(file?.mtimeMs) || 0));
   return crypto
     .createHash("sha256")
-    .update(`turn-guidance-v2:${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
+    .update(`turn-cost-rate-v3:${size}:${mtimeMs}:${file?.archived ? "a" : "s"}`)
     .digest("hex");
 }
 
@@ -610,6 +610,7 @@ function createTaskHistory(observedAt, truncated = false) {
     timedTaskCount: 0,
     totalElapsedSeconds: 0,
     totalEstimatedCostUsd: 0,
+    costRateSample: { seconds: 0, usd: 0 },
     completedTaskCount: 0,
     manualInterruptedTaskCount: 0,
     abnormalInterruptedTaskCount: 0,
@@ -637,6 +638,10 @@ function addTaskToHistory(history, task) {
   if (Number.isFinite(cost) && cost >= 0) {
     history.totalEstimatedCostUsd += cost;
     history.highestEstimatedCostUsd = Math.max(history.highestEstimatedCostUsd, cost);
+    if (task.durationKnown && elapsedSeconds > 0 && task.fullyPriced) {
+      history.costRateSample.seconds += elapsedSeconds;
+      history.costRateSample.usd += cost;
+    }
   }
   if (task.outcome === "completed") history.completedTaskCount += 1;
   else if (task.outcome === "manual-interrupted") history.manualInterruptedTaskCount += 1;
@@ -724,11 +729,12 @@ async function* scanTaskHistoryFile(file, history, now, goalContexts = new Map()
       terminal,
       syntheticDurationEvidence
     );
-    const estimatedCostUsd = active.cost.total();
+    const cost = active.cost.summary();
     addTaskToHistory(history, {
       elapsedSeconds: duration.elapsedSeconds,
       durationKnown: duration.durationKnown,
-      estimatedCostUsd,
+      estimatedCostUsd: cost.estimatedCostUsd,
+      fullyPriced: cost.models.length > 0 && !cost.hasUnpricedModels && !cost.hasUnattributedUsage,
       outcome: outcomeOverride || (
         terminal?.kind === "task_complete"
           ? "completed"
@@ -891,12 +897,15 @@ function normalizeTaskHistory(value, now = Date.now()) {
     ? Math.max(0, Math.floor(value[key]))
     : 0;
   const money = key => Number.isFinite(value[key]) ? Math.max(0, value[key]) : 0;
+  const sample = value.costRateSample;
+  const validSample = Number.isSafeInteger(sample?.seconds) && sample.seconds > 0 && Number.isFinite(sample.usd) && sample.usd >= 0;
   return {
     available: true,
     totalTaskCount: count("totalTaskCount"),
     timedTaskCount: count("timedTaskCount"),
     totalElapsedSeconds: count("totalElapsedSeconds"),
     totalEstimatedCostUsd: money("totalEstimatedCostUsd"),
+    costRateSample: validSample ? { seconds: sample.seconds, usd: sample.usd } : { seconds: 0, usd: 0 },
     completedTaskCount: count("completedTaskCount"),
     manualInterruptedTaskCount: count("manualInterruptedTaskCount"),
     abnormalInterruptedTaskCount: count("abnormalInterruptedTaskCount"),
@@ -933,6 +942,15 @@ function mergeTaskHistories(histories, mode = "sum", now = Date.now()) {
     normalized.some(history => history.truncated)
   );
   for (const history of normalized) {
+    // Keep the numerator and denominator from the same observations during archive recovery.
+    const sample = history.costRateSample;
+    if (mode === "sum") {
+      result.costRateSample.seconds += sample.seconds;
+      result.costRateSample.usd += sample.usd;
+    } else if (sample.seconds > result.costRateSample.seconds ||
+               (sample.seconds === result.costRateSample.seconds && sample.usd > result.costRateSample.usd)) {
+      result.costRateSample = { ...sample };
+    }
     for (const key of TASK_HISTORY_SUM_FIELDS) {
       result[key] = mode === "max"
         ? Math.max(result[key], history[key])
@@ -1008,6 +1026,7 @@ function normalizeTaskHistorySnapshot(value, legacyFallback = null, now = Date.n
 async function* scanTaskHistoryEntry(file, now, goalContexts, batchBytes) {
   const history = createTaskHistory(now, false);
   yield* scanTaskHistoryFile(file, history, now, goalContexts, batchBytes);
+  if (history.truncated) history.costRateSample = { seconds: 0, usd: 0 };
   return {
     id: persistedHistoryRolloutId(file),
     fingerprint: historyRolloutFingerprint(file),

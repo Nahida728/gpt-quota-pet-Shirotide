@@ -4,6 +4,8 @@ const path = require("node:path");
 const { QuotaService } = require("./quota-service");
 const { RealtimeSync } = require("./realtime-sync");
 const { MonitorUpdater } = require("./monitor-updater");
+const { AccountProfileReader } = require("./account-profile");
+const { NotificationCenter } = require("./notification-center");
 const { JsonStore, isStateWriteError } = require("./store");
 const { readManualUsage, saveManualUsage, changeManualUsage } = require("./manual-usage-store");
 const { combineTokenUsage } = require("./token-usage");
@@ -26,6 +28,11 @@ if (app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) {
 }
 
 let window, tray, quotaService, realtimeSync, monitorUpdater, store, petController;
+let accountProfile, notifications;
+function observeNotices(operation) {
+  try { operation(); }
+  catch (error) { console.warn("Notification history unavailable:", error.code || "WRITE_FAILED"); }
+}
 let isQuitting = false;
 let isAppHidden = false;
 let alwaysOnTopYielded = false;
@@ -343,9 +350,17 @@ function registerIpc() {
     if (!window || window.isDestroyed() || event.sender !== window.webContents) throw new Error("Invalid manual usage sender");
     return changeManualUsage(manualUsagePath(), change);
   });
-  ipcMain.handle("monitor-update:read", () => monitorUpdater?.snapshot());
-  ipcMain.handle("monitor-update:check", () => monitorUpdater?.check());
-  ipcMain.handle("monitor-update:install", () => monitorUpdater?.install());
+  const fromWorkspace = fn => (event, ...args) =>
+    window && !window.isDestroyed() && event.sender === window.webContents &&
+    event.senderFrame === window.webContents.mainFrame ? fn(...args) : null;
+  ipcMain.handle("account:profile", fromWorkspace(() => accountProfile.read()));
+  ipcMain.handle("account:picture", fromWorkspace(() => accountProfile.read(true)));
+  ipcMain.handle("notifications:read", fromWorkspace(() => notifications.snapshot()));
+  ipcMain.handle("notifications:mark", fromWorkspace(ids => notifications.markRead(ids)));
+  ipcMain.handle("monitor-update:read", fromWorkspace(() => monitorUpdater?.snapshot()));
+  ipcMain.handle("monitor-update:check", fromWorkspace(() => monitorUpdater?.check()));
+  ipcMain.handle("monitor-update:download", fromWorkspace(version => monitorUpdater?.download(version)));
+  ipcMain.handle("monitor-update:install", fromWorkspace(() => monitorUpdater?.install()));
   ipcMain.handle("quota:read", () => realtimeSync.refresh({ forceCheckpoints: true }));
   ipcMain.handle("cost:rescan", async () => {
     const result = await quotaService.rescanCost();
@@ -462,13 +477,18 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     appStatePath: path.join(app.getPath("userData"), "quota-state.json"),
     fetchImpl: (url, options) => net.fetch(url, options)
   });
+  accountProfile = new AccountProfileReader({ client: quotaService.client, authPath: quotaService.subscriptionReader.authPath,
+    fetchImpl: (url, options) => net.fetch(url, options) });
+  notifications = new NotificationCenter(new JsonStore(path.join(app.getPath("userData"), "notifications.json")),
+    state => window?.webContents.send("notifications:state", state));
   realtimeSync = new RealtimeSync({
     service: quotaService,
-    onSnapshot: snapshot => { window?.webContents.send("quota:snapshot", snapshot); petController.updateTasks(snapshot.activeTasks); },
+    onSnapshot: snapshot => { observeNotices(() => notifications.observeSnapshot(snapshot)); window?.webContents.send("quota:snapshot", snapshot); petController.updateTasks(snapshot.activeTasks); },
     onTasks: result => { window?.webContents.send("tasks:snapshot", result); petController.updateTasks(result); }
   });
   realtimeSync.start();
   quotaService.onCheckpoints = checkpoint => {
+    observeNotices(() => notifications.observeCheckpoints(checkpoint));
     if (realtimeSync.latest) realtimeSync.latest = { ...realtimeSync.latest, resetCheckpoints: checkpoint };
     window?.webContents.send("checkpoints:snapshot", checkpoint);
   };
@@ -482,7 +502,10 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
   createWindow();
   monitorUpdater = new MonitorUpdater({
     app, store, fetchImpl: (url, options) => net.fetch(url, options),
-    notify: state => window?.webContents.send("monitor-update:state", state),
+    notify: state => {
+      observeNotices(() => notifications.observeUpdate(state));
+      window?.webContents.send("monitor-update:state", state);
+    },
     idle: () => {
       const remoteTasks = realtimeSync.latest?.activeTasks;
       const tasks = (realtimeSync.latestTasks?.observedAt || 0) > (remoteTasks?.observedAt || 0) ? realtimeSync.latestTasks : remoteTasks;

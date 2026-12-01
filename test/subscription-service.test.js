@@ -6,9 +6,20 @@ const path = require("node:path");
 
 const {
   CodexSubscriptionReader,
+  normalizePlanType,
   extractSubscriptionClaims,
   normalizeSubscriptionDetails
 } = require("../src/subscription-service");
+
+test("all five personal plans resolve from live codes and fall back to login claims when omitted", () => {
+  for (const [code, label] of [["go","Go"],["plus","Plus"],["prolite","Pro 100"],["pro","Pro 200"],["promax","Pro 500"]]) {
+    assert.equal(normalizePlanType(label),code);
+    assert.equal(normalizeSubscriptionDetails({planType:"free"},{planType:code}).available,true);
+    assert.equal(normalizeSubscriptionDetails({planType:code},{planType:"unknown"}).planType,code);
+  }
+  assert.equal(normalizeSubscriptionDetails({planType:"promax"},{planType:"pro"}).planType,"pro");
+  assert.equal(normalizePlanType("pro 300"),"unknown");
+});
 
 function jwt(payload) {
   return [

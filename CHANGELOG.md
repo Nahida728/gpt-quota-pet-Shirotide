@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## 2.1.0 — 2026-12-01
+
+### 中文
+
+- 侧栏显示 Codex 登录邮箱和头像。通知中心集中显示重置概率升高、承诺重置、重置卡到账、官方全局重置、Codex 有更新、白汐有更新及 Codex 更新成功。已读状态随重启保留。
+- 白汐的安装版和便携版都自动检查新版，点击“下载更新”后才下载安装包。下载完成后可手动重启，也可等待任务空闲时安装。
+- 总览重新排列额度、任务队列和历史统计，修复长耗时与速度档位重叠、任务条目换行和费用对齐。任务历史增加每秒费用，Fast 和 UltraFast 使用定向光粒与独立计价标签。
+- 重置管理显示上次手动使用重置卡的时间。周额度预测按消耗速度估算耗尽时间，区分自然消耗、消耗超速、额度透支及额度耗尽。支持 Go、Plus、Pro 100、Pro 200 和 Pro 500 套餐识别。
+
+### English
+
+- The sidebar displays the signed-in Codex account. The notification center tracks reset probabilities, commitments, credit grants, global resets and updates to Codex and Shirotide. Read status survives restarts.
+- Both Windows editions check for updates automatically and wait for a download click. After download, restart manually or let Shirotide install when observed tasks are idle.
+- The overview aligns task rows, elapsed times and costs, and adds cost per second to task history. Fast and UltraFast have directional particles and separate price multipliers.
+- Reset management shows the last manual credit use and estimates when the weekly quota will run out. Plan recognition covers Go, Plus and Pro 100, 200 and 500.
+
 ## 2.0.11
 
 - 任务中心按大目标、对话、子代理分层。目标在两次续跑之间仍显示为进行中，内部对话完成或用户插话不会弹出整项完成提醒。

@@ -35,6 +35,11 @@ test("fixed frameless desktop window keeps caption controls and a bounded rounde
  assert.doesNotMatch(preload,/setCollapsed|revealTopDock|setPositionLocked|beginOrbGesture/);
 });
 test("quota, token, task and permanent history views remain reachable",()=>{
+ const overview=html.slice(html.indexOf('data-page="overview"'),html.indexOf('data-page="usage"'));
+ assert.match(overview,/id="fiveHourPanel"[\s\S]*id="weeklyPanel"/);
+ assert.doesNotMatch(overview,/id="reservePanel"/);
+ for(const id of ["overviewModelList","activeTaskTotalCount","resetStatusCount","officialResetStatus","resetProbability24","resetProbability48","resetProbabilityCountdown","resetProbabilityTarget"])
+  assert.ok(overview.includes('id="'+id+'"'),"Missing from overview: "+id);
  for(const id of ["fiveHourPanel","weeklyPanel","reservePanel","tokenUsageModal","tokenCostModal","activeTaskModal","subscriptionModal","resetCreditList","receivedResetHistoryList","consumedResetHistoryList","officialResetHistoryList","clientUpdateHistoryList","checkpointStatistics","taskPerformanceScope"])
   assert.ok(html.includes('id="'+id+'"'),id);
  assert.match(html,/data-panel="usage:trend"/);assert.match(html,/data-panel="usage:cost"/);assert.match(html,/data-panel="tasks:all"/);

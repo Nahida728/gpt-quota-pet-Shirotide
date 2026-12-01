@@ -77,30 +77,37 @@ class MonitorUpdater {
     this.applyTimer = setInterval(() => { if (this.state.status === 'ready' && this.idle()) this.install().catch(() => {}); }, 30000);
     this.applyTimer.unref();
   }
-  configureInstaller() {
-    const { autoUpdater } = require('electron-updater');
+  configureInstaller(autoUpdater = require('electron-updater').autoUpdater) {
     this.installer = autoUpdater;
     autoUpdater.logger = null;
     autoUpdater.allowDowngrade = false;
     autoUpdater.allowPrerelease = Boolean(semver.prerelease(this.app.getVersion()));
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
     const [owner, repo] = REPOSITORY.split('/');
     autoUpdater.setFeedURL({ provider: 'github', owner, repo, private: false });
-    autoUpdater.on('update-available', info => this.publish({ status: 'downloading', version: semver.valid(info.version), percent: 0 }));
+    autoUpdater.on('update-available', info => {
+      const version = semver.valid(info.version);
+      if (version && semver.gt(version, this.app.getVersion())) this.publish({ status: 'available', version, percent: 0 });
+    });
     autoUpdater.on('update-not-available', () => this.publish({ status: 'current', version: null, percent: 0 }));
     autoUpdater.on('download-progress', info => this.publish({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.floor(info.percent))) }));
-    autoUpdater.on('update-downloaded', info => this.publish({ status: 'ready', version: semver.valid(info.version), percent: 100 }));
+    autoUpdater.on('update-downloaded', info => {
+      if (this.approvedVersion === semver.valid(info.version)) {
+        autoUpdater.autoInstallOnAppQuit = true;
+        this.publish({ status: 'ready', version: this.approvedVersion, percent: 100 });
+      }
+    });
     autoUpdater.on('error', () => { if (this.state.status !== 'ready') this.publish({ status: 'error' }); });
   }
   async check() {
-    if (!this.app.isPackaged || this.installing || this.state.status === 'downloading' || this.state.status === 'ready') return this.snapshot();
+    if (!this.app.isPackaged || this.installing || this.downloading || this.state.status === 'downloading' || this.state.status === 'ready') return this.snapshot();
     if (this.inFlight) return this.inFlight;
     this.inFlight = this.performCheck().finally(() => { this.inFlight = null; });
     return this.inFlight;
   }
   async performCheck() {
-    this.publish({ status: 'checking' });
+    this.publish({ status: 'checking', downloadFailed: false });
     try {
       if (this.installer) { await this.installer.checkForUpdates(); return this.snapshot(); }
       await fsp.mkdir(this.directory, { recursive: true });
@@ -111,7 +118,7 @@ class MonitorUpdater {
         throw new Error('HANDOVER_FAILED');
       }
       const saved = this.store.get('monitorReadyUpdate');
-      if (saved && semver.valid(saved.version) && semver.gt(saved.version, this.app.getVersion())) {
+      if (saved?.approved === true && semver.valid(saved.version) && semver.gt(saved.version, this.app.getVersion())) {
         const file = path.join(this.directory, `${saved.version}.exe`);
         if (/^[a-f0-9]{64}$/.test(saved.sha256 || '') && await fileDigest(file).catch(() => null) === saved.sha256) {
           this.ready = { ...saved, file }; this.publish({ status: 'ready', version: saved.version, percent: 100 }); return this.snapshot();
@@ -125,14 +132,40 @@ class MonitorUpdater {
         body += Buffer.from(chunk).toString('utf8');
       }
       const update = selectPortableUpdate(JSON.parse(body), this.app.getVersion());
+      this.candidate = update;
       if (!update) { this.publish({ status: 'current', version: null, percent: 0 }); return this.snapshot(); }
-      const file = path.join(this.directory, `${update.version}.exe`);
-      this.publish({ status: 'downloading', version: update.version, percent: 0 });
-      await downloadVerified(update, file, this.fetchImpl, percent => this.publish({ percent }));
-      this.ready = { ...update, file };
-      this.store.set('monitorReadyUpdate', { version: update.version, sha256: update.sha256 });
-      this.publish({ status: 'ready', percent: 100 });
+      this.publish({ status: 'available', version: update.version, percent: 0 });
     } catch { if (this.state.status !== 'ready') this.publish({ status: 'error' }); }
+    return this.snapshot();
+  }
+  async download(version) {
+    if (this.inFlight) await this.inFlight;
+    if (this.downloading && this.approvedVersion === version) return this.downloading;
+    if (!this.app.isPackaged || this.state.status !== 'available' ||
+        !version || this.state.version !== version) return this.snapshot();
+    this.approvedVersion = version;
+    this.publish({ status: 'downloading', percent: 0, downloadFailed: false });
+    this.downloading = this.performDownload(version).finally(() => { this.downloading = null; });
+    return this.downloading;
+  }
+  async performDownload(version) {
+    try {
+      if (this.installer) {
+        await this.installer.downloadUpdate();
+      } else {
+        const update = this.candidate;
+        if (update?.version !== version) throw new Error('STALE_VERSION');
+        const file = path.join(this.directory, `${version}.exe`);
+        if (await fileDigest(file).catch(() => null) !== update.sha256) {
+          await downloadVerified(update, file, this.fetchImpl, percent => this.publish({ percent }));
+        }
+        this.store.set('monitorReadyUpdate', { version, sha256: update.sha256, approved: true });
+        this.ready = { ...update, file };
+        this.publish({ status: 'ready', percent: 100 });
+      }
+    } catch {
+      this.publish({ status: 'available', downloadFailed: true, percent: 0 });
+    }
     return this.snapshot();
   }
   async install() {

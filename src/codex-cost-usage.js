@@ -806,7 +806,8 @@ function createTaskCostCounter(appliedTier) {
   accumulator.appliedTier = normalizeServiceTier(appliedTier);
   return {
     consume(line) { consumeRolloutLine(accumulator, line); },
-    total() { return finalizeAccumulator(accumulator).estimatedCostUsd; }
+    total() { return finalizeAccumulator(accumulator).estimatedCostUsd; },
+    summary() { return finalizeAccumulator(accumulator); }
   };
 }
 

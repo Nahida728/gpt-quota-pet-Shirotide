@@ -42,6 +42,12 @@ function activeTaskIdentity(task) {
   return `fallback:${Number(task?.startedAt) || 0}:${String(task?.projectName || "")}`;
 }
 
+function historyCostPerSecond(snapshot) {
+  const sample = snapshot?.costRateSample;
+  return Number.isSafeInteger(sample?.seconds) && sample.seconds > 0 && Number.isFinite(sample.usd) && sample.usd >= 0
+    ? sample.usd / sample.seconds : null;
+}
+
 function updateTaskPerformanceRecords(
   previous,
   tasks,
@@ -273,6 +279,10 @@ class AppServerClient {
     await this.start();
     return this.request("account/rateLimits/read", { supportsLunaReserve: true });
   }
+  async readAccount() {
+    await this.start();
+    return (await this.request("account/read", { refreshToken: false })).account;
+  }
 
   async readTokenUsage() {
     await this.start();
@@ -422,6 +432,7 @@ class QuotaService {
           const currentTasks = new Map(
             result.tasks.map(task => [activeTaskIdentity(task), task])
           );
+          const previouslyRunning = new Set(this.previousActiveTasks.keys());
           const terminalTasks = new Map(
             result.terminalTasks.map(task => [activeTaskIdentity(task), task])
           );
@@ -490,13 +501,27 @@ class QuotaService {
               pendingTasks.push(task); this.deferredHandoffs.delete(id);
             }
           }
-          const parentIds = new Set(observed.filter(task => task.parentThreadId).flatMap(task => [task.parentTurnId, task.rootTurnId]).filter(Boolean));
+          // Old log terminals feed historical totals. Only a live branch may
+          // pull a pre-baseline parent into the current task center.
+          const parentIds = new Set();
+          const ancestry = [...result.tasks, ...pendingTasks];
+          for (const task of ancestry) {
+            for (const parent of [task.parentTurnId, task.rootTurnId]) {
+              if (!parent || parent === task.id || parentIds.has(parent)) continue;
+              parentIds.add(parent);
+              const terminal = terminalTasks.get("id:" + parent);
+              if (terminal) ancestry.push(terminal);
+            }
+          }
           this.recentTreeSteps ??= new Map();
           for (const task of result.tasks) this.recentTreeSteps.delete(activeTaskIdentity(task));
           for (const turnId of continued) this.recentTreeSteps.delete("id:" + turnId);
           for (const task of result.terminalTasks) {
             const id = activeTaskIdentity(task);
-            if (!continued.has(task.id) && (nested(task) || parentIds.has(task.id)) && !currentTasks.has(id)) this.recentTreeSteps.set(id, task);
+            const fresh = this.activeTaskBaselineEstablished && (previouslyRunning.has(id) ||
+              (task.completedAt > this.lastTaskObservationAt && task.completedAt <= result.observedAt));
+            if (!continued.has(task.id) && !currentTasks.has(id) &&
+                (parentIds.has(task.id) || (nested(task) && (fresh || this.recentTreeSteps.has(id))))) this.recentTreeSteps.set(id, task);
           }
           nestedSteps.push(...[...this.recentTreeSteps.values()].sort((a,b) => b.completedAt - a.completedAt).slice(0,96));
           this.recentTreeSteps = new Map(nestedSteps.map(task => [activeTaskIdentity(task),task]));
@@ -557,6 +582,7 @@ class QuotaService {
           continuedTurnIds,
           pendingTasks: [...pendingTasks, ...goalHandoffs],
           completedTasks: [...pendingTasks, ...goalHandoffs],
+          historyCostPerSecond: historyCostPerSecond(this.state.data.taskHistorySnapshot),
           records: recordUpdate.records
         };
       })
@@ -566,6 +592,7 @@ class QuotaService {
         lastStreamingTiming: this.lastStreamingTiming ?? null,
         pendingTasks: [],
         completedTasks: [],
+        historyCostPerSecond: historyCostPerSecond(this.state.data.taskHistorySnapshot),
         records: this.latestTaskRecords || normalizeTaskPerformanceRecords([this.state.data])
       }))
       .finally(() => {

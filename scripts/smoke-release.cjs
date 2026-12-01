@@ -113,6 +113,15 @@ async function shutdown() {
         renderActiveTasks({available:true,tasks:[task],latestTask:task,pendingTasks:[pending,{...pending,id:'release-other'},{...pending,id:'release-overflow'}],
           lastMeasuredFirstToken:{ms:305000,endedAt:task.startedAt,projectName:pending.projectName}});
         const rows=[...elements.activeTaskPreviewList.querySelectorAll('.active-task-preview-row')];
+        const quotaHeading=elements.quotaSection.previousElementSibling.getBoundingClientRect();
+        const quotaGap=elements.quotaSection.getBoundingClientRect().top-quotaHeading.bottom;
+        if(quotaGap<0||quotaGap>8)throw Error('Quota heading moved away from its readings');
+        const stacked=getComputedStyle(document.querySelector('.queue-model-heading')).display==='none';
+        for(const row of rows){
+          const project=row.querySelector('.active-task-preview-identity').getBoundingClientRect();
+          const model=row.querySelector('.active-task-preview-model').getBoundingClientRect();
+          if((model.top>=project.bottom-1)!==stacked)throw Error('Inconsistent model/status wrapping in the task queue');
+        }
         const preview=rows.length===3&&rows.slice(1).every(row=>row.classList.contains('is-completed'))&&!elements.activeTaskMoreIndicator.hidden&&
           elements.activeTaskPreviewList.getBoundingClientRect().bottom<=elements.activeTaskMoreIndicator.getBoundingClientRect().top+1;
         const timing=elements.latestTaskFirstTokenLabel.textContent===t('taskPreviousFirstToken')&&
@@ -204,6 +213,8 @@ async function shutdown() {
       const checks=[...elements.activeTaskList.querySelectorAll('.active-task-item')].map(card=>{
         const badge=card.querySelector('.task-speed-label'),price=card.querySelector('[data-cost-speed]');
         const particle=badge.querySelector('.speed-particles i'),style=getComputedStyle(particle);
+        const origins=[...badge.querySelectorAll('.speed-particles i')].map(spark=>parseFloat(getComputedStyle(spark).left));
+        const spread=(Math.max(...origins)-Math.min(...origins))/badge.firstElementChild.getBoundingClientRect().width;
         const motion=particle.getAnimations()[0];
         let accelerates=null;
         if(motion){
@@ -217,8 +228,12 @@ async function shutdown() {
         return {label:badge.textContent,multiplier:chip.textContent,chipVisible:!chip.hidden,ink:getComputedStyle(badge.firstElementChild).backgroundImage,
           priceInk:getComputedStyle(price).backgroundImage,chipDots:chip.querySelectorAll('.speed-particles i').length,
           depth:card.closest('.task-tree-children')?.parentElement.matches('.task-tree-branch')?2:1,goal:!!card.closest('.task-tree-group'),noHandoff:!card.querySelector('[data-pending-task-action]'),
-          count:badge.querySelectorAll('.speed-particles i').length,round:style.borderRadius==='50%',square:style.width===style.height,accelerates,
+          count:badge.querySelectorAll('.speed-particles i').length,spread,round:style.borderRadius==='50%',square:style.width===style.height,accelerates,
           reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,particles:style.animationName};});
+      const finishedCard=elements.activeTaskList.querySelector('.task-agent-card');
+      if(finishedCard.getBoundingClientRect().height>=elements.activeTaskList.querySelector('.is-running').getBoundingClientRect().height)throw Error('agent card size');
+      finishedCard.querySelector('[data-dismiss-step]').click();renderActiveTaskDetails();
+      if(elements.activeTaskList.querySelector('.task-agent-card'))throw Error('dismissed child returned on refresh');
       renderTaskPerformance({...fixture,telemetry:{serviceTier:'Standard'}});
       if(!document.getElementById('taskPriceFactor').hidden)throw Error('standard multiplier still visible');
       activeTasks=running;pendingTasks=pending;taskGoals=savedGoals;nestedTaskSteps=savedSteps;renderActiveTaskDetails();return checks;})()`);
@@ -226,7 +241,7 @@ async function shutdown() {
     assert.deepEqual(speedVisual.map(item=>item.depth),[1,2]);
     assert.deepEqual(speedVisual.map(item=>item.multiplier.match(/×[26]/)?.[0]),['×2','×6']);
     assert.equal(new Set(speedVisual.flatMap(item=>[item.ink,item.priceInk])).size,4);
-    assert.ok(speedVisual.every(item=>item.goal && item.noHandoff && item.count===6 && item.chipDots===6 && item.round && item.square &&
+    assert.ok(speedVisual.every(item=>item.goal && item.noHandoff && item.count===6 && item.chipDots===6 && item.spread>.8 && item.round && item.square &&
       item.chipVisible && item.ink.includes('linear-gradient') && (item.reduced || item.accelerates) && item.particles===(item.reduced?'none':'tier-particle')));
     assert.equal(await inRenderer('codexMonitor.enterPetMode()'),true);
     const petSqueeze = await inPet(`(async()=>{

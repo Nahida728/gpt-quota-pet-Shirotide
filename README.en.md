@@ -1,10 +1,10 @@
 # GPT-Shirotide / GPT-白汐
 
-[简体中文](README.md) · [Download 2.0.11 stable](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.0.11)
+[简体中文](README.md) · [Download 2.1.0 stable](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.1.0)
 
 **GPT-Shirotide** is a Windows x64 Electron workspace and white-dragon desktop companion for Codex quotas, tasks, token usage and API-equivalent costs.
 
-**Current version: 2.0.11 stable.** The repository is now `gpt-quota-pet-Shirotide`. The application ID and local data directory are retained.
+**Current version: 2.1.0 stable.** The repository is now `gpt-quota-pet-Shirotide`. The application ID and local data directory are retained.
 
 ### Running app screenshots
 
@@ -18,12 +18,14 @@ Captured from the Windows x64 2.0.0-rc.2 build.
 
 | Area | What it provides |
 | --- | --- |
-| Overview | Five-hour, weekly and independent GPT Reserve quotas; latest task, trends, model composition and reset forecasts |
+| Overview | Five-hour and weekly quotas, task queue, trends, task history and weekly depletion warnings |
 | Usage and cost | Account totals, editable third-party ledgers, model details, day/week/month charts and searchable pricing |
 | Task center | Compact multi-column cards, running/pending filters, sorting, goals, subagents and centered detail dialogs |
 | Quotas and resets | Recovery times, credits, permanent grant/consumption history, announcements, calendars and subscription details |
-| Client updates | Observed Codex version changes and pending update status |
+| Client updates | Codex version history, pending updates and Shirotide downloads |
 | Settings | Pet, audio, pinning, tray behavior, custom backgrounds, glass appearance, sources, diagnostics and app updates |
+
+The sidebar shows the signed-in Codex email and profile picture. Notifications cover rising reset probabilities, reset commitments, credit grants, official global resets and updates to Codex and Shirotide.
 
 ### Your desktop companion
 
@@ -37,13 +39,13 @@ Choose any provider and model names. Append models to a provider, increment a mo
 
 ### Installation
 
-1. Open [Release v2.0.11](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.0.11).
-2. Install `gpt-shirotide-2.0.11-setup-x64.exe`, or run `gpt-shirotide-2.0.11-portable-x64.exe` directly. Install to a dedicated directory, never a directory containing source code or personal files.
+1. Open [Release v2.1.0](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.1.0).
+2. Install `gpt-shirotide-2.1.0-setup-x64.exe`, or run `gpt-shirotide-2.1.0-portable-x64.exe` directly. Install to a dedicated directory, never a directory containing source code or personal files.
 3. Install the official Codex Windows client and sign in. No API Key entry is required here.
 4. Use the fixed 1200 × 800 DIP workspace, reduced only for smaller work areas. Drag its title space; configure pinning and close-to-tray behavior in Settings.
 5. Upload or drop a background, adjust framing, opacity and blur, then apply to save.
 
-Compare downloads against `SHA256SUMS-v2.0.11.txt` using `Get-FileHash -Algorithm SHA256`. Windows x64 and network access to OpenAI are required. API-key mode usually does not supply subscription quotas. An absent independent Reserve bucket stays unavailable.
+Compare downloads against `SHA256SUMS-v2.1.0.txt` using `Get-FileHash -Algorithm SHA256`. Windows x64 and network access to OpenAI are required. API-key mode usually does not supply subscription quotas. An absent independent Reserve bucket stays unavailable.
 
 ### Reading the numbers
 
@@ -57,6 +59,6 @@ Reset data comes from [Codex Reset](https://codex-reset.com/) and [Codex Reset T
 
 Data stays in `%APPDATA%\codex-quota-monitor`. Branding preserves this directory. Keep `quota-state.json.archive` for recovery. The app does not upload conversations or expose credentials to its renderer. Network requests serve local Codex integration, public reset checkpoints and GitHub updates.
 
-RC uses the `rc` prerelease channel; stable builds accept stable releases only. Updates restart this app when observed tasks are idle, or on an explicit action. Codex tasks continue running. Portable updates verify digests and retain the previous executable for rollback.
+RC uses the `rc` prerelease channel; stable builds accept stable releases only. Shirotide checks for new versions automatically. Select **Download update** to fetch a release. Once it is ready, restart manually or wait for observed tasks to become idle. Codex tasks continue running. Portable updates verify digests and retain the previous executable for rollback.
 
 Use `npm ci`, `npm start`, focused `node --test` checks and `npm run build -- --publish never`. Read [AGENTS.md](AGENTS.md) first. Only source and package metadata enter ASAR; personal data and development files stay excluded. See [asset notes](docs/pet-assets.md) and [changelog](CHANGELOG.md).

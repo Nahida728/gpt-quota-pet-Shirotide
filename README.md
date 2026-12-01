@@ -7,11 +7,11 @@
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 ![MIT](https://img.shields.io/badge/license-MIT-0a7fa0)
 
-[下载 2.0.11 正式版](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.0.11) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/Nahida728/gpt-quota-pet-Shirotide/issues) · [English](README.en.md)
+[下载 2.1.0 正式版](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.1.0) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/Nahida728/gpt-quota-pet-Shirotide/issues) · [English](README.en.md)
 
 GPT-白汐是一款 Windows x64 Electron 应用，汇总 Codex 额度、任务、Token 用量和 API 等价费用。收起工作台后，白龙小宠物留在桌面，可以捏捏、拖动、甩出，也能查看五小时和一周额度。
 
-**当前版本：2.0.11 正式版。** 原仓库 `codex-quota-monitor` 已更名为 `gpt-quota-pet-Shirotide`。应用标识和本地数据目录保持不变。
+**当前版本：2.1.0 正式版。** 原仓库 `codex-quota-monitor` 已更名为 `gpt-quota-pet-Shirotide`。应用标识和本地数据目录保持不变。
 
 ## 实机截图
 
@@ -25,12 +25,14 @@ GPT-白汐是一款 Windows x64 Electron 应用，汇总 Codex 额度、任务�
 
 | 页面 | 内容 |
 | --- | --- |
-| 总览 | 五小时、一周与独立 GPT Reserve 额度，最近任务、趋势、模型构成及重置预测 |
+| 总览 | 五小时与一周额度、任务队列、用量趋势、任务历史和周额度耗尽预警 |
 | 用量与费用 | Codex 账号累计、第三方账本、模型明细、日/周/月趋势和可搜索价目表 |
 | 任务中心 | 紧凑多列卡片、筛选排序、目标与子代理、居中详情弹窗和累计记录 |
 | 额度与重置 | 恢复时间、重置券、领取/消耗历史、公开公告、年度日历及订阅信息 |
-| 客户端更新 | Codex 已安装版本变更时间线与待更新状态 |
+| 客户端更新 | Codex 更新记录、待更新版本与白汐更新下载 |
 | 设置 | 桌宠、音效、置顶、托盘、背景构图、透明度、来源、诊断与软件更新 |
+
+侧栏显示当前 Codex 账号的邮箱和头像。通知中心汇总重置概率升高、承诺重置、重置卡到账、官方全局重置，以及 Codex 和白汐的更新动态。
 
 ### 桌宠
 
@@ -46,16 +48,16 @@ GPT-白汐是一款 Windows x64 Electron 应用，汇总 Codex 额度、任务�
 
 ## 下载与使用
 
-1. 打开 [v2.0.11 Release](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.0.11)。
-2. 下载 `gpt-shirotide-2.0.11-setup-x64.exe` 安装，或直接运行 `gpt-shirotide-2.0.11-portable-x64.exe`。安装时请使用专用目录，不要选择源码或存放个人文件的目录。
+1. 打开 [v2.1.0 Release](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.1.0)。
+2. 下载 `gpt-shirotide-2.1.0-setup-x64.exe` 安装，或直接运行 `gpt-shirotide-2.1.0-portable-x64.exe`。安装时请使用专用目录，不要选择源码或存放个人文件的目录。
 3. 安装并登录官方 Codex Windows 客户端。额度通过本地 app-server 读取，无需在本软件输入 API Key。
 4. 主窗口固定为 1200 × 800 DIP，小屏幕按工作区收缩。拖动标题空白处移动，在设置中选择置顶和关闭到托盘。
 5. 点击或拖入背景图片，调整构图、强度、模糊和卡片透明度，点击应用保存。
 
-发布页附 `SHA256SUMS-v2.0.11.txt`。校验示例：
+发布页附 `SHA256SUMS-v2.1.0.txt`。校验示例：
 
 ```powershell
-Get-FileHash .\gpt-shirotide-2.0.11-portable-x64.exe -Algorithm SHA256
+Get-FileHash .\gpt-shirotide-2.1.0-portable-x64.exe -Algorithm SHA256
 ```
 
 需要 Windows x64 和可访问 OpenAI 的网络。API Key 模式通常不提供订阅额度。服务未返回独立 Reserve 桶时显示不可用，不从主额度推算。
@@ -74,7 +76,7 @@ Get-FileHash .\gpt-shirotide-2.0.11-portable-x64.exe -Algorithm SHA256
 
 本应用不上传对话，不向界面暴露凭据、API Key 或原始会话。额度由本地 Codex app-server 提供；网络还用于公开重置检查站和本仓库更新。
 
-RC 使用 `rc` 预发布通道，正式版只接收正式版本。下载后在已观测任务空闲时重启本应用，也可手动操作。更新不会停止 Codex 或它的任务；便携版校验摘要并保留旧程序以便回退。
+RC 使用 `rc` 预发布通道，正式版只接收正式版本。白汐会自动检查版本，点击“下载更新”后才获取安装包。下载完成后可手动重启，或等待已观测任务空闲时安装。更新不会停止 Codex 或它的任务；便携版校验摘要并保留旧程序以便回退。
 
 ## 开发
 

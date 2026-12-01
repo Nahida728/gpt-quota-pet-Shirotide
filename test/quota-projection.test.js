@@ -1,10 +1,48 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { projectWeeklyQuota } = require("../src/quota-projection");
+const { projectWeeklyQuota, estimateWeeklyPace } = require("../src/quota-projection");
 const { normalizeQuotaResponse } = require("../src/quota-normalizer");
 const { buildCalendar, localDay, dayKey } = require("../src/renderer/reset-calendar");
 
 const now = 1791800000;
+const day = 86400;
+
+test("weekly depletion uses measured percentage per hour and classifies renewal before urgency", () => {
+  function observe(used, daysToReset) {
+    const resetsAt = now + daysToReset * day;
+    const window = value => ({ usedPercent: value, resetsAt, windowDurationMins: 10080 });
+    const first = estimateWeeklyPace(window(used - 1), null, "promax", now - 3600);
+    return estimateWeeklyPace(window(used), JSON.parse(JSON.stringify(first.history)), "promax", now).forecast;
+  }
+  assert.deepEqual([observe(28, 3).status, observe(4, 5).status, observe(28, 5).status, observe(99, 3).status, observe(100, 1).status],
+    ["natural", "fast", "overdrawn", "overdrawn", "exhausted"]);
+  const yellow = observe(28, 5);
+  assert.equal(yellow.basis, "recent");
+  assert.equal(yellow.usedDelta, 1);
+  assert.equal(yellow.measuredSeconds, 3600);
+  assert.equal(yellow.emptyAt, now + 3 * day);
+  assert.equal(observe(100, 1).emptyAt, null);
+});
+
+test("a weekly-only account starts from its cycle rate and discards invalid or recovered windows", () => {
+  const raw = (usedPercent, resetsAt = now + 5 * day) => ({ rateLimits: { planType: "promax",
+    primary: { usedPercent, resetsAt, windowDurationMins: 10080 } }, rateLimitResetCredits: {} });
+  const first = normalizeQuotaResponse(raw(40), {}, now);
+  assert.equal(first.windows.fiveHour, null);
+  assert.equal(first.weeklyPace.basis, "cycle");
+  assert.equal(first.weeklyPace.usedDelta, 40);
+  assert.equal(first.weeklyPace.measuredSeconds, 2 * day);
+  assert.equal(first.weeklyPace.emptyAt, now + 3 * day);
+  const recovered = normalizeQuotaResponse(raw(20), first.persistence, now + 3600);
+  assert.equal(recovered.weeklyPace.status, "collecting");
+  const next = normalizeQuotaResponse(raw(21), recovered.persistence, now + 7200);
+  assert.equal(next.weeklyPace.basis, "recent");
+  const renewed = normalizeQuotaResponse(raw(0, now + 7200 + 7 * day), next.persistence, now + 7200);
+  assert.equal(renewed.weeklyPace.status, "collecting");
+  assert.equal(renewed.persistence.weeklyPaceHistory.samples.length, 1);
+  assert.equal(normalizeQuotaResponse(raw(0), {}, now).weeklyPace.emptyAt, null);
+  assert.equal(normalizeQuotaResponse(raw(100, now), {}, now).weeklyPace, null);
+});
 const windows = (five, week, fiveReset = now + 10000, weekReset = now + 600000) => ({
   fiveHour: { usedPercent: five, resetsAt: fiveReset, windowDurationMins: 300 },
   weekly: { usedPercent: week, resetsAt: weekReset }

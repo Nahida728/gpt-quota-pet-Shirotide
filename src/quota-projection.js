@@ -72,4 +72,59 @@ function projectWeeklyQuota(windows, state = {}, nowSeconds = Date.now() / 1000)
     fiveResetAt: current.fiveResetAt, weeklyResetAt: current.weeklyResetAt } };
 }
 
-module.exports = { projectWeeklyQuota };
+const DAY_SECONDS = 86400;
+const RECENT_SECONDS = 6 * 3600;
+const SAMPLE_SECONDS = 15 * 60;
+const MIN_PACE_SECONDS = 30 * 60;
+
+// Weekly pace uses only the main weekly bucket. Keep one anchor per quarter
+// hour so fast polling cannot crowd slower observations out of the window.
+function estimateWeeklyPace(weekly, previous, plan, now) {
+  const used = weekly?.usedPercent;
+  const resetAt = weekly?.resetsAt;
+  const duration = weekly?.windowDurationMins * 60;
+  const cycleStart = resetAt - duration;
+  if (!Number.isFinite(now) || !Number.isFinite(used) || used < 0 || used > 100 ||
+      !Number.isFinite(resetAt) || resetAt <= now || !(duration > 0) || !Number.isFinite(duration) ||
+      cycleStart > now + RESET_TIMESTAMP_TOLERANCE_SECONDS) {
+    return { history: null, forecast: null };
+  }
+  const sameWindow = previous?.plan === plan && Number.isFinite(previous?.resetAt) &&
+    Math.abs(previous.resetAt - resetAt) <= RESET_TIMESTAMP_TOLERANCE_SECONDS;
+  const rollback = sameWindow && (used < previous.lastUsed || now < previous.lastAt);
+  const canUseCycle = !sameWindow || (!rollback && previous.canUseCycle === true);
+  const samples = [];
+  if (sameWindow && !rollback && Array.isArray(previous.samples)) {
+    for (const sample of previous.samples.slice(-25)) {
+      if (!Array.isArray(sample)) continue;
+      const [at, percent] = sample;
+      if (!Number.isFinite(at) || at < Math.max(cycleStart - RESET_TIMESTAMP_TOLERANCE_SECONDS, now - RECENT_SECONDS) ||
+          at > now || !Number.isFinite(percent) || percent < 0 || percent > used) continue;
+      const last = samples.at(-1);
+      if (!last || (at > last[0] && percent >= last[1])) samples.push([at, percent]);
+    }
+  }
+  if (!samples.length || now - samples.at(-1)[0] >= SAMPLE_SECONDS) samples.push([now, used]);
+  const history = { plan, resetAt: sameWindow ? previous.resetAt : resetAt, lastAt: now, lastUsed: used, samples, canUseCycle };
+  const result = (status, basis = null, emptyAt = null, measuredSeconds = null, usedDelta = null) =>
+    ({ history, forecast: { status, basis, emptyAt, resetAt, measuredSeconds, usedDelta } });
+  if (used === 100) return result("exhausted");
+
+  const [at, startUsed] = samples[0];
+  let elapsed = now - at;
+  let delta = used - startUsed;
+  let basis = "recent";
+  if (elapsed < MIN_PACE_SECONDS || delta === 0) {
+    if (!canUseCycle || now - cycleStart < MIN_PACE_SECONDS) return result("collecting");
+    elapsed = now - cycleStart;
+    delta = used;
+    basis = "cycle";
+  }
+  if (delta === 0) return result("natural", basis, null, elapsed, delta);
+  const secondsLeft = (100 - used) * elapsed / delta;
+  const status = secondsLeft >= resetAt - now ? "natural" : secondsLeft <= 3 * DAY_SECONDS ? "overdrawn" : "fast";
+  const emptyAt = Math.ceil(now + secondsLeft);
+  return result(status, basis, Number.isFinite(new Date(emptyAt * 1000).getTime()) ? emptyAt : null, elapsed, delta);
+}
+
+module.exports = { projectWeeklyQuota, estimateWeeklyPace };

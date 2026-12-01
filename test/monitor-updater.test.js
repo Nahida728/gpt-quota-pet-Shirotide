@@ -39,6 +39,41 @@ test('development mode cannot check, download or install updates',async()=>{
   updater.start();assert.equal((await updater.check()).status,'development');assert.equal(await updater.install(),false);
 });
 
+test('portable checks only fetch metadata, and one matching download click stages the verified build', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'quota-consent-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const candidate = release('2.1.0'), bytes = Buffer.from('hello');
+  candidate.assets[0].digest = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  let downloads = 0, saved;
+  const updater = new MonitorUpdater({
+    app: { isPackaged: true, getVersion: () => '2.0.11', getPath: () => root },
+    store: { get: () => saved, set: (_, value) => { saved = value; } },
+    fetchImpl: async url => {
+      if (url === candidate.assets[0].browser_download_url) { downloads++; return new Response(bytes); }
+      return new Response(JSON.stringify([candidate]));
+    }
+  });
+  await updater.check(); await updater.check(); await updater.download('2.0.12');
+  assert.equal(updater.snapshot().status, 'available'); assert.equal(downloads, 0);
+  await Promise.all([updater.download('2.1.0'), updater.download('2.1.0')]);
+  assert.equal(downloads, 1); assert.equal(updater.snapshot().status, 'ready'); assert.equal(saved.approved, true);
+});
+
+test('installer availability requires a matching user download before reporting ready', async () => {
+  const installer = new (require('node:events').EventEmitter)();
+  let downloads = 0;
+  installer.setFeedURL = () => {};
+  installer.checkForUpdates = async () => installer.emit('update-available', { version: '2.1.0' });
+  installer.downloadUpdate = async () => { downloads++; installer.emit('update-downloaded', { version: '2.1.0' }); };
+  const updater = new MonitorUpdater({ app: { isPackaged: true, getVersion: () => '2.0.11', getPath: () => os.tmpdir() }, store: {} });
+  updater.configureInstaller(installer);
+  await updater.check(); await updater.download('2.0.12');
+  assert.equal(installer.autoDownload, false); assert.equal(installer.autoInstallOnAppQuit, false);
+  assert.equal(downloads, 0); assert.equal(updater.snapshot().status, 'available');
+  await updater.download('2.1.0');
+  assert.equal(downloads, 1); assert.equal(updater.snapshot().status, 'ready');
+});
+
 test('portable handover replaces atomically with a backup and rejects a changed staged file', {skip:process.platform!=='win32'}, t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'quota-handover-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

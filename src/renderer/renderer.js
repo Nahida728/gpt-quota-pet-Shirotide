@@ -49,7 +49,47 @@ const i18n = {
     manualObservedCurrent: "本地已有：{tokens} Token · {cost}；本次录入为额外手动用量",
     manualDeletePartConfirm: "删除该模型的手动用量？自动统计会保留。",
     usageLedgerTab: "两种口径",
-    overviewTrendRange: "30 天",
+    overviewTrendRange: "近 30 天",
+    overviewQuotas: "剩余额度",
+    queueProject: "项目",
+    queueTier: "挡位",
+    lastManualReset: "手动使用重置",
+    manualResetEmpty: "暂无记录",
+    manualResetObserved: "最近一次确认用卡的首次观测时间：{time}",
+    historyCostRate: "每秒费用",
+    historyPerTask: "单任务指标",
+    historyCostRateHint: "有完整计价记录且耗时已知的历史任务：API 等价费用之和 ÷ 这些任务的总秒数。",
+    queueModelStatus: "模型 / 状态",
+    overviewDuration: "耗时",
+    overviewCost: "费用",
+    overviewAverage: "平均",
+    weeklyOutlook: "周额度预测",
+    weekPaceEta: "预计耗尽",
+    weekPaceAlert: "额度告警",
+    paceNatural: "自然消耗",
+    paceFast: "额度消耗超速",
+    paceOverdrawn: "额度透支",
+    paceExhausted: "额度耗尽",
+    pacePending: "待判定",
+    paceCollecting: "等待有效采样",
+    paceOffline: "离线 · 等待刷新",
+    paceRefresh: "等待最新额度",
+    paceAlreadyEmpty: "已提前归零",
+    paceBeyondReset: "重置前不会耗尽",
+    paceRecent: "近 {hours} 小时 · {rate}%/小时",
+    paceCycle: "本周 {hours} 小时 · {rate}%/小时",
+    paceRecentHint: "同一官方周额度窗口内，已用比例在 {hours} 小时内增加了 {delta} 个百分点。按此速度估算，官方重置时间为 {reset}。",
+    paceCycleHint: "本周已用 {delta}% 额度，窗口已过去 {hours} 小时。近期采样尚不足以测速，按本周平均速度估算。官方重置时间为 {reset}。",
+    overviewHighest: "单任务最高",
+    pricedCostShare: "占已计价金额的 {share}",
+    compositionBasis: "已计价占比",
+    overviewAccounting: "累计用量与费用",
+    overviewBasis: "统计口径",
+    overviewOfficial: "官方口径",
+    overviewCombined: "总量口径",
+    overviewTaskRecords: "任务历史统计",
+    overviewResetTarget: "目标 {time}",
+    quotaResetShort: "{time} 恢复",
     manualTitle: "第三方用量",
     manualAdd: "添加用量",
     manualAddProvider: "添加供应商",
@@ -172,8 +212,29 @@ const i18n = {
     backgroundInvalidDimensions: "图片无法读取，或超过 16000 像素边长 / 4000 万像素限制。",
     backgroundSaving: "正在保存图片…",
     backgroundSaveFailed: "背景保存失败，原背景已保留。",
+    codexAccount: "Codex 账号",
+    accountUnavailable: "未读取到登录邮箱",
+    accountPictureSync: "同步 Codex 账号头像",
+    notificationsTitle: "通知中心",
+    markRead: "全部标为已读",
+    noticeUnread: "{count} 条未读",
+    noticeEmpty: "暂无通知",
+    noticeProbability: "重置概率升高",
+    noticePromise: "检测到承诺重置",
+    noticeCredit: "重置卡到账",
+    noticeGlobal: "官方全局重置",
+    noticeCodexAvailable: "Codex 有可用更新",
+    noticeMonitorAvailable: "白汐有可用更新",
+    noticeInstalled: "Codex 更新成功",
+    noticeCreditCount: "新增 {count} 张",
+    noticeTarget: "目标时间 {time}",
+    monitorUpdateAvailable: "发现 v{version}。选择下载后，将在任务空闲时重启安装。",
+    monitorUpdateDownload: "下载更新",
+    monitorDownloadFailed: "v{version} 下载失败，可点击重试",
+    noticeProbabilityWindow: "{hours} 小时 {from}% → {to}%",
+    accountNoPhoto: "未取得账号头像，显示邮箱首字母",
     monitorUpdateTitle: "监测台更新",
-    monitorUpdateHint: "自动检查并下载，任务空闲时重启监测台。Codex 任务不受影响。",
+    monitorUpdateHint: "自动检查新版。选择下载后，白汐会在任务空闲时重启安装。",
     monitorUpdateCheck: "检查更新",
     monitorUpdateInstall: "重启并更新",
     monitorUpdateIdle: "当前版本 {version}",
@@ -220,8 +281,10 @@ const i18n = {
     taskRateShort: "区间输出；tok/s",
     taskTelemetryScope: "最近观测回合（运行时同步）：{task}。范围为本机最近 7 天、最多 96 份普通/归档会话，不含其他设备或未写入日志的调用。首字响应读取官方日志耗时；总 Tokens 为回合输入（含缓存）加输出。峰值/最低为相邻日志间的输出速率，平均为输出 Tokens / 整个回合耗时，含工具等待，不是逐 Token 解码速度。缓存命中率为已观测调用的缓存输入 / 输入 Tokens，多模型按输入量加权，不含输出。缺失字段显示 —；不完整扫描只显示 Tokens 下限。",
     quotaPausedShort: "官方暂停",
+    quotaUncapped: "不限",
+    quotaProFiveHour: "Pro 权益无 5 小时限制",
     reserveBucketShort: "独立额度未返回",
-    resetAvailableShort: "可用次数",
+    resetAvailableShort: "可用重置次数",
     resetHubTitle: "重置管理",
     resetProbabilityTitle: "重置概率",
     checkpointUnavailable: "检查站数据不足",
@@ -377,7 +440,7 @@ const i18n = {
     creditDetailsMissing: "另有 {count} 次明细暂未返回",
     resetListScrollable: "共 {count} 次，可滚动查看全部记录",
     newResetQuestion: "新重置次数",
-    officialResetQuestion: "官方重置",
+    officialResetQuestion: "上次官方重置",
     clientUpdateQuestion: "Codex 客户端更新",
     detectedCount: "检测到新增 +{count}",
     notDetected: "本次未发现",
@@ -531,6 +594,7 @@ const i18n = {
     acknowledge: "我已知晓",
     activeTaskReturnCodex: "返回 Codex",
     activeTaskConfirm: "确认",
+    dismissTaskCard: "关闭卡片",
     tokenUnavailable: "暂无数据",
     openTokenUsage: "查看 Token 使用趋势",
     tokenPeriodGroup: "统计周期",
@@ -627,7 +691,47 @@ const i18n = {
     manualObservedCurrent: "Local logs: {tokens} Tokens · {cost}; this entry adds extra manual usage",
     manualDeletePartConfirm: "Delete the manual usage? Automatic usage will remain.",
     usageLedgerTab: "Two bases",
-    overviewTrendRange: "30 days",
+    overviewTrendRange: "Last 30 days",
+    overviewQuotas: "Remaining quota",
+    queueProject: "Project",
+    queueTier: "Tier",
+    lastManualReset: "Last manual reset",
+    manualResetEmpty: "None recorded",
+    manualResetObserved: "First observed time of the last confirmed credit use: {time}",
+    historyCostRate: "Cost/sec",
+    historyPerTask: "Per task",
+    historyCostRateHint: "Total API-equivalent cost divided by total task seconds for historical tasks with observed pricing and duration.",
+    queueModelStatus: "Model / status",
+    overviewDuration: "Duration",
+    overviewCost: "Cost",
+    overviewAverage: "Average",
+    weeklyOutlook: "Weekly outlook",
+    weekPaceEta: "Est. depletion",
+    weekPaceAlert: "Quota alert",
+    paceNatural: "On track",
+    paceFast: "Spending too fast",
+    paceOverdrawn: "At risk of depletion",
+    paceExhausted: "Quota exhausted",
+    pacePending: "Pending",
+    paceCollecting: "Collecting samples",
+    paceOffline: "Offline · awaiting refresh",
+    paceRefresh: "Awaiting quota update",
+    paceAlreadyEmpty: "Already at zero",
+    paceBeyondReset: "Lasts until reset",
+    paceRecent: "Last {hours}h · {rate}%/h",
+    paceCycle: "This week {hours}h · {rate}%/h",
+    paceRecentHint: "Two readings of the same weekly quota show usage rose by {delta} percentage points over {hours} hours. The quota resets {reset}.",
+    paceCycleHint: "Usage reached {delta}% over the first {hours} hours of the weekly window. This week-to-date rate is used until recent consumption can be measured. The quota resets {reset}.",
+    overviewHighest: "Highest per task",
+    pricedCostShare: "{share} of priced cost",
+    compositionBasis: "Share of priced cost",
+    overviewAccounting: "Lifetime usage & cost",
+    overviewBasis: "Scope",
+    overviewOfficial: "Official",
+    overviewCombined: "Combined",
+    overviewTaskRecords: "Task history",
+    overviewResetTarget: "Target {time}",
+    quotaResetShort: "Resets {time}",
     manualTitle: "Third-party usage",
     manualAdd: "Add usage",
     manualAddProvider: "Add provider",
@@ -750,8 +854,29 @@ const i18n = {
     backgroundInvalidDimensions: "Image is invalid or exceeds 16,000 pixels per side / 40 million pixels.",
     backgroundSaving: "Saving image…",
     backgroundSaveFailed: "Could not save the background. The previous image is retained.",
+    codexAccount: "Codex account",
+    accountUnavailable: "No sign-in email available",
+    accountPictureSync: "Sync Codex profile picture",
+    notificationsTitle: "Notifications",
+    markRead: "Mark all as read",
+    noticeUnread: "{count} unread",
+    noticeEmpty: "No notifications yet",
+    noticeProbability: "Reset probability increased",
+    noticePromise: "Reset commitment announced",
+    noticeCredit: "Reset credits received",
+    noticeGlobal: "Official global reset",
+    noticeCodexAvailable: "Codex update available",
+    noticeMonitorAvailable: "Shirotide update available",
+    noticeInstalled: "Codex updated successfully",
+    noticeCreditCount: "{count} new credits",
+    noticeTarget: "Target time {time}",
+    monitorUpdateAvailable: "v{version} is available. After download, Shirotide restarts when tasks are idle.",
+    monitorUpdateDownload: "Download update",
+    monitorDownloadFailed: "Download failed for v{version}. Click to retry.",
+    noticeProbabilityWindow: "{hours}h {from}% → {to}%",
+    accountNoPhoto: "No profile picture available. Showing email initial.",
     monitorUpdateTitle: "Monitor updates",
-    monitorUpdateHint: "Checks and downloads automatically. The monitor restarts when tasks are idle. Codex tasks keep running.",
+    monitorUpdateHint: "Checks automatically. After you choose to download, Shirotide restarts when tasks are idle.",
     monitorUpdateCheck: "Check updates",
     monitorUpdateInstall: "Restart and update",
     monitorUpdateIdle: "Current version {version}",
@@ -798,14 +923,16 @@ const i18n = {
     taskRateShort: "Output intervals; tok/s",
     taskTelemetryScope: "Latest observed turn (live while running): {task}. Covers up to 96 local/archived sessions modified in the last 7 days, excluding other devices and unlogged calls. First-token latency comes from the official log. Total tokens = input (including cache) + output. Peak/min are output rates between log records; average = output tokens / entire turn duration, including tool waits, not per-token decoding speed. Missing fields show —; partial scans show a token lower bound.",
     quotaPausedShort: "Officially paused",
+    quotaUncapped: "Uncapped",
+    quotaProFiveHour: "No 5-hour limit with Pro",
     reserveBucketShort: "Independent bucket",
-    resetAvailableShort: "Available",
+    resetAvailableShort: "Available credits",
     resetHubTitle: "Reset management",
     resetProbabilityTitle: "Reset odds",
     checkpointUnavailable: "Insufficient source data",
     checkpointStale: "Source data is stale",
     checkpointTrend: "Community estimate",
-    checkpointCountdownShort: "Target countdown",
+    checkpointCountdownShort: "Countdown",
     checkpointTitle: "Public reset announcements",
     checkpointLocal: "Local account observations",
     checkpointLatest: "{time}",
@@ -821,7 +948,7 @@ const i18n = {
     checkpointWaitingShort: "Awaiting reset",
     checkpointNoPromise: "No active commitment",
     checkpointNoTime: "Timing unspecified",
-    checkpointSignalLabel: "Commitment probability",
+    checkpointSignalLabel: "Commitment odds",
     checkpointSignalHint: "The checkpoint assigns this probability to Tibo's commitment, ahead of historical odds. The countdown follows the announced target; timing and completion still require confirmation.",
     checkpointIdleHint: "Waiting for an explicit reset commitment. Historical 24/48-hour odds appear below; common reset hours never supply a countdown.",
     checkpointTarget: "Announced target: {time}",
@@ -955,7 +1082,7 @@ const i18n = {
     creditDetailsMissing: "{count} more reset details are unavailable",
     resetListScrollable: "{count} total; scroll to view every reset",
     newResetQuestion: "New reset credit",
-    officialResetQuestion: "Official reset",
+    officialResetQuestion: "Last official reset",
     clientUpdateQuestion: "Codex client update",
     detectedCount: "New reset +{count}",
     notDetected: "None detected",
@@ -1109,6 +1236,7 @@ const i18n = {
     acknowledge: "Understood",
     activeTaskReturnCodex: "Return to Codex",
     activeTaskConfirm: "Confirm",
+    dismissTaskCard: "Dismiss card",
     tokenUnavailable: "Unavailable",
     openTokenUsage: "View token usage trend",
     tokenPeriodGroup: "Aggregation period",
@@ -1166,14 +1294,15 @@ const elements = Object.fromEntries([
   "resetProbabilityButton", "resetProbability24", "resetProbability48", "resetProbabilityStatus",
   "resetProbabilityModal", "resetProbabilityClose", "resetProbabilityDone", "checkpointSummary",
   "checkpointMethod", "checkpointFreshness", "resetOfficialLink",
-  "resetProbabilityBaseline", "resetProbabilityPromise", "resetProbabilitySignal", "resetProbabilityCountdown",
+  "weeklyPace", "weekPaceEta", "weekPaceAlert", "weekPaceBasis",
+  "resetProbabilityBaseline", "resetProbabilityPromise", "resetProbabilitySignal", "resetProbabilityCountdown", "resetProbabilityTarget",
   "checkpointCommitment", "checkpointSignalProbability", "checkpointCountdown", "checkpointTarget", "checkpointSignalHint",
   "checkpointSignalSource", "checkpointDashboardSource", "checkpointOdds24", "checkpointOdds48",
   "checkpointRange24", "checkpointRange48", "checkpointStatistics",
   "taskFilter", "taskSort", "confirmAllTasks",
   "appVersion", "taskPerformance", "latestTaskIdentity", "latestTaskFirstTokenLabel", "latestTaskFirstToken", "latestTaskTokens",
   "latestTaskPeak", "latestTaskMin", "latestTaskAverage", "latestTaskCacheHit", "latestTaskStreamingLabel", "latestTaskStreamingDuration", "latestTaskServiceTier", "taskPerformanceScope", "taskConcurrency",
-  "monitorUpdateStatus", "monitorUpdateCheck", "monitorUpdateInstall",
+  "monitorUpdateStatus", "monitorUpdateCheck", "monitorUpdateDownload", "monitorUpdateInstall",
   "settingsButton", "settingsPopover", "settingsClose", 
   "chooseBackground", "clearBackground",
   "opacitySlider", "opacityValue", "backgroundError", "customBackground", "backgroundDropZone",
@@ -1187,13 +1316,14 @@ const elements = Object.fromEntries([
   "resetDetailCount", "resetCreditList", "receivedResetHistoryList", "consumedResetHistoryList",
   "officialResetButton", "officialResetStatus", "officialResetCheck", "officialResetHistoryModal",
   "officialResetHistoryClose", "officialResetHistoryDone", "officialResetHistoryList",
-  "clientUpdateCard", "clientUpdateStatus", "clientUpdateVersion", "clientUpdateCheck", "clientUpdateIcon",
+  "accountPicture", "accountEmail", "accountImage", "accountInitial", "notificationsButton", "notificationsBadge",
+  "notificationsModal", "notificationsClose", "notificationsMark", "notificationsSummary", "notificationList",
   "clientUpdateHistoryModal", "clientUpdateHistoryClose", "clientUpdateHistoryDone",
   "clientUpdateHistoryCurrent", "clientUpdateHistoryPending", "clientUpdateHistoryList",
   "subscriptionModal", "subscriptionClose", "subscriptionDone", "subscriptionPlan",
   "subscriptionAssistedDays", "subscriptionExpiry", "subscriptionCountdown", "subscriptionNote",
-  "tokenOverview", "tokenOverviewTitle", "lifetimeTokenValue", "tokenLifetimeLabel", "tokenModalLifetimeLabel", "totalWorkDaysValue",
-  "estimatedCostValue", "tokenCostHelp", "tokenSparkline",
+  "tokenOverview", "lifetimeTokenValue", "tokenModalLifetimeLabel", "totalWorkDaysValue",
+  "tokenCostHelp", "tokenSparkline",
   "tokenUsageModal", "tokenUsageClose", "tokenUsageDone", "tokenModalLifetime",
   "tokenModalDailyAverage", "tokenModalDailyCost", "tokenModalTotalWorkDays",
   "tokenPeriodSwitch", "tokenUsageFreshness", "tokenUsageChart", "tokenChartEmpty",
@@ -1201,9 +1331,9 @@ const elements = Object.fromEntries([
   "tokenChartTooltipValue",
   "tokenCostModal", "tokenCostClose", "tokenCostDone", "tokenCostTotal",
   "modelCostList", "fullCostScan", "costScanProgress",
-  "activeTaskCard", "activeTaskCount", "activeTaskPending", "activeTaskElapsed",
-  "activeTaskTotalCost", "activeTaskAverageTime", "activeTaskAverageCost",
-  "activeTaskTotalCount", "activeTaskTotalElapsed",
+  "activeTaskCard", "activeTaskCount", "activeTaskPending",
+  "activeTaskElapsed", "activeTaskTotalCost", "activeTaskAverageTime", "activeTaskAverageCost", "activeTaskTotalCount", "activeTaskTotalElapsed",
+  "historyCostRate", "historyCostRateMetric", "manualResetStatus", "consumedResetHeading",
   "activeTaskPreviewList", "activeTaskMoreIndicator", "activeTaskModal",
   "activeTaskClose", "activeTaskDone",
   "activeTaskDetailRunning", "activeTaskDetailPending", "activeTaskDetailLongest",
@@ -1215,8 +1345,9 @@ const elements = Object.fromEntries([
   "statScopeModal", "statScopeTitle", "statScopeMessage", "statScopeClose",
   "statScopeDone",
   "lastChecked", "autoRefreshLabel", "loadingLayer", 
-  "ledgerOfficialChip", "ledgerOfficialCost", "ledgerOfficialDaily", "ledgerCombinedChip", "ledgerCombinedTokens",
-  "ledgerCombinedCost", "ledgerManualCost", "overviewCompositionBar", "overviewModelList",
+  "ledgerOfficialDaily", "estimatedCostValue", "ledgerManualCost",
+  "ledgerOfficialChip", "ledgerOfficialCost", "ledgerCombinedChip", "ledgerCombinedTokens",
+  "ledgerCombinedCost", "overviewCompositionBar", "overviewModelList",
   "ledgerOfficialState", "ledgerOfficialTokens", "ledgerOfficialCostDetail", "ledgerOfficialRate", "ledgerOfficialDays",
   "ledgerOfficialDailyTokens", "ledgerOfficialDailyCost", "ledgerCombinedState", "ledgerCombinedTokensDetail",
   "ledgerCombinedCostDetail", "ledgerBaseTokens", "ledgerBaseCost", "ledgerAddonTokens", "ledgerAddonCost",
@@ -1301,6 +1432,7 @@ let connectionState = "checking";
 let automaticOfflineAlertShown = false;
 
 const TOKEN_CHART_PADDING = Object.freeze({ left: 57, right: 13, top: 17, bottom: 28 });
+const tokenAxisFont = `12px ${getComputedStyle(document.documentElement).fontFamily}`;
 const SECONDARY_DIALOG_SELECTOR = [
   ".crop-dialog",
   ".reset-dialog",
@@ -1345,6 +1477,7 @@ function openSecondaryModal(modal, focusTarget) {
   modal.removeAttribute("aria-hidden");
   modal.classList.remove("is-entering", "is-closing");
   modal.hidden = false;
+  if (modal === elements.notificationsModal) renderNotifications();
 
   // Restart the entrance sequence when a close is interrupted and the same
   // dialog is immediately reopened.
@@ -1452,8 +1585,8 @@ function applyLanguage() {
   elements.quotaSection.setAttribute("aria-label", t("quotaRegion"));
   elements.statusSection.setAttribute("aria-label", t("statusRegion"));
   elements.resetCreditButton.setAttribute("aria-label", t("resetCreditDetailsLabel"));
-  elements.clientUpdateCard.setAttribute("aria-label", t("openClientUpdateHistory"));
-  elements.tokenOverview.setAttribute("aria-label", t("openTokenUsage"));
+  renderAccountProfile();
+  renderNotifications();
   elements.tokenCostHelp.title = t("openCostDetails");
   elements.tokenCostHelp.setAttribute("aria-label", t("openCostDetails"));
   elements.activeTaskCard.setAttribute("aria-label", t("activeTaskDetailsLabel"));
@@ -1694,10 +1827,11 @@ function renderTaskDetail() {
   note.textContent=t("activeTaskDetailsHint");content.append(note);
 }
 
-function formatDate(timestamp, includeYear = false) {
+function formatDate(timestamp, includeYear = false, compactTime = false) {
   if (!Number.isFinite(timestamp)) return t("noData");
   return new Intl.DateTimeFormat(language === "zh" ? "zh-CN" : "en-US", {
     ...(includeYear ? { year: "numeric" } : {}),
+    ...(compactTime ? { hourCycle: "h23" } : {}),
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -1718,20 +1852,23 @@ function formatResetTime(timestamp) {
   return `${formatDate(timestamp)}; ${relative}`;
 }
 
-function setQuota(panel, reset, number, progress, used, quotaWindow, unavailable = false) {
+function setQuota(panel, reset, number, progress, used, quotaWindow, unavailable = false, proBenefit = false) {
+  panel.classList.toggle("is-uncapped", proBenefit);
   panel.classList.toggle("is-unavailable", unavailable);
   const remaining = quotaWindow?.remainingPercent;
+  progress.value = !unavailable && Number.isFinite(remaining) ? Math.max(0, Math.min(100, remaining)) : 0;
   panel.dataset.level = unavailable || !Number.isFinite(remaining) ? "none" : remaining <= 10 ? "critical" : remaining <= 30 ? "low" : "ok";
   if (unavailable) {
     reset.textContent = panel === elements.fiveHourPanel ? t("quotaPausedShort") : t("noData");
     reset.title = panel === elements.fiveHourPanel ? t("unavailableDetail") : t("noData");
+    if (proBenefit) reset.title = reset.textContent = t("quotaProFiveHour");
     if (panel === elements.reservePanel) {
       reset.textContent = t("reserveBucketShort");
       reset.title = t("reserveUnavailableDetail");
     }
     reset.setAttribute("aria-label", reset.title);
-    number.innerHTML = `<span class="unavailable-pill">${t(panel === elements.reservePanel ? "reserveUnavailable" : "unavailable")}</span>`;
-    panel.style.setProperty("--quota-progress", "0%");
+    const statusKey = proBenefit ? "quotaUncapped" : panel === elements.reservePanel ? "reserveUnavailable" : "unavailable";
+    number.innerHTML = `<span class="unavailable-pill">${t(statusKey)}</span>`;
     used.textContent = "—";
     return;
   }
@@ -1740,15 +1877,14 @@ function setQuota(panel, reset, number, progress, used, quotaWindow, unavailable
     reset.title = "";
     reset.setAttribute("aria-label", t("noData"));
     number.innerHTML = "<span>--</span><small>%</small>";
-    panel.style.setProperty("--quota-progress", "0%");
     used.textContent = "—";
     return;
   }
-  reset.textContent = formatDate(quotaWindow.resetsAt);
+  reset.textContent = Number.isFinite(quotaWindow.resetsAt)
+    ? t("quotaResetShort", { time: formatDate(quotaWindow.resetsAt) }) : t("noData");
   reset.title = t("restores", { time: formatResetTime(quotaWindow.resetsAt) });
   reset.setAttribute("aria-label", t("restores", { time: formatDate(quotaWindow.resetsAt, true) }));
   number.innerHTML = `<span>${Number(quotaWindow.remainingPercent.toFixed(4))}</span><small>%</small>`;
-  panel.style.setProperty("--quota-progress", `${quotaWindow.remainingPercent}%`);
   used.textContent = t("used", { value: Number(quotaWindow.usedPercent.toFixed(4)) });
 }
 
@@ -1762,6 +1898,33 @@ function getResetCreditTitle(credit) {
   if (credit?.resetType === "codexRateLimits") return t("fullReset");
   if (credit?.title) return credit.title;
   return t("codexReset");
+}
+
+function renderWeeklyPace(pace, now = Date.now() / 1000) {
+  const current = connectionState === "online" && pace?.resetAt > now;
+  const expiredEstimate = Number.isFinite(pace?.emptyAt) && pace.emptyAt <= now;
+  const status = current && !expiredEstimate ? pace.status : "pending";
+  const labels = { natural: "paceNatural", fast: "paceFast", overdrawn: "paceOverdrawn", exhausted: "paceExhausted" };
+  elements.weeklyPace.dataset.level = labels[status] ? status : "pending";
+  elements.weekPaceAlert.textContent = t(labels[status] || "pacePending");
+  const measured = current && !expiredEstimate && ["recent", "cycle"].includes(pace.basis) &&
+    Number.isFinite(pace.usedDelta) && pace.usedDelta >= 0 && Number.isFinite(pace.measuredSeconds) && pace.measuredSeconds > 0;
+  elements.weekPaceBasis.hidden = !measured;
+  elements.weekPaceBasis.textContent = "";
+  elements.weeklyPace.title = "";
+  if (measured) {
+    const hours = pace.measuredSeconds / 3600;
+    const values = { hours: Number(hours.toFixed(1)), delta: Number(pace.usedDelta.toPrecision(3)),
+      rate: Number((pace.usedDelta / hours).toPrecision(3)), reset: formatDate(pace.resetAt) };
+    const key = pace.basis === "recent" ? "paceRecent" : "paceCycle";
+    elements.weekPaceBasis.textContent = t(key, values);
+    elements.weeklyPace.title = t(key + "Hint", values);
+  }
+  let eta = t(connectionState === "offline" ? "paceOffline" : "paceRefresh");
+  if (status === "collecting") eta = t("paceCollecting");
+  else if (status === "exhausted") eta = t("paceAlreadyEmpty");
+  else if (labels[status]) eta = Number.isFinite(pace.emptyAt) ? formatDate(pace.emptyAt, false, true) : t("paceBeyondReset");
+  elements.weekPaceEta.textContent = eta;
 }
 
 function renderWeeklyProjection(projection) {
@@ -2014,6 +2177,9 @@ function renderReceivedResetHistory(history = []) {
 
 function renderConsumedResetHistory(history = []) {
   consumedResetHistory = Array.isArray(history) ? history.filter(item => Number.isFinite(item?.detectedAt)) : [];
+  const lastUse = consumedResetHistory.reduce((latest, item) => Math.max(latest, item.detectedAt), 0);
+  elements.manualResetStatus.textContent = lastUse ? formatDate(lastUse, false, true) : t("manualResetEmpty");
+  elements.manualResetStatus.title = lastUse ? t("manualResetObserved", { time: formatDate(lastUse, true) }) : "";
   renderResetCalendar(elements.consumedResetHistoryList, consumedResetHistory.map(record => ({
     at: record.detectedAt, count: record.count, record
   })), createConsumedResetRow);
@@ -2127,8 +2293,11 @@ function renderCheckpointClock(now = Date.now()) {
   checkpointClockSignature = signature;
   elements.resetProbabilityBaseline.hidden = Boolean(commitment);
   elements.resetProbabilityPromise.hidden = !commitment;
+  elements.resetProbabilityTarget.hidden = !window;
+  elements.resetProbabilityTarget.textContent = window ? t("overviewResetTarget", { time: formatDate(window.targetAt / 1000, false, true) }) : "";
   elements.resetProbabilityButton.classList.toggle("has-commitment", Boolean(commitment));
   elements.resetProbabilityButton.classList.toggle("is-imminent", Boolean(counting));
+  elements.resetProbabilityPromise.style.setProperty("--odds", `${commitment?.probability ?? 0}%`);
   elements.resetProbabilitySignal.textContent = commitment ? `${commitment.probability}%` : "—";
   elements.resetProbabilityStatus.textContent = t(commitment ? counting ? "checkpointSoon" : window ? "checkpointWaitingShort" : "checkpointPromise"
     : !latestCheckpoints?.available ? "checkpointUnavailable" : latestCheckpoints.stale ? "checkpointStale" : "checkpointTrend");
@@ -2184,7 +2353,7 @@ function renderCheckpoints(checkpoint = {}) {
   startPresentationClock();
   elements.officialResetCheck.classList.toggle("is-positive", Boolean(checkpoint.available));
   elements.officialResetStatus.textContent = checkpoint.latestAt
-    ? t("checkpointLatest", { time: formatDate(checkpoint.latestAt) }) : t("checkpointUnavailable");
+    ? t("checkpointLatest", { time: formatDate(checkpoint.latestAt, false, true) }) : t("checkpointUnavailable");
   renderResetCalendar(elements.officialResetHistoryList, (checkpoint.events || []).map(record => ({
     at: record.at, count: 1, record
   })), event => {
@@ -2273,39 +2442,7 @@ function renderClientUpdateHistory(clientUpdate = latestClientUpdate) {
 
 function renderClientUpdate(clientUpdate = {}) {
   latestClientUpdate = clientUpdate || {};
-  const pending = Boolean(
-    clientUpdate.pendingUpdate &&
-    clientUpdate.currentVersion &&
-    clientUpdate.pendingVersion
-  );
-  const installed = Boolean(
-    !pending &&
-    (clientUpdate.installedUpdateDetected || clientUpdate.status === "updated") &&
-    clientUpdate.currentVersion
-  );
-  const available = Boolean(clientUpdate.available && clientUpdate.currentVersion);
-  if (pending) {
-    elements.clientUpdateStatus.textContent = t("clientUpdateReady");
-    elements.clientUpdateVersion.textContent = t("clientUpdateTarget", {
-      version: clientUpdate.pendingVersion
-    });
-  } else if (installed) {
-    elements.clientUpdateStatus.textContent = t("clientUpdateDetected");
-    elements.clientUpdateVersion.textContent = t("clientUpdateVersionChange", {
-      version: clientUpdate.currentVersion
-    });
-  } else {
-    elements.clientUpdateStatus.textContent = available
-      ? t("clientUpdateNotDetected")
-      : t("clientUpdateUnknown");
-    elements.clientUpdateVersion.textContent = available
-      ? t("clientUpdateVersion", { version: clientUpdate.currentVersion })
-      : "—";
-  }
-  elements.clientUpdateCheck.classList.toggle("is-positive", pending || installed);
-  elements.clientUpdateIcon.classList.toggle("is-positive", pending || installed);
-  elements.clientUpdateCard.classList.toggle("has-update", pending || installed);
-  renderClientUpdateHistory(clientUpdate);
+  renderClientUpdateHistory(latestClientUpdate);
 }
 
 function formatTokenCount(value, compact = false) {
@@ -2359,6 +2496,13 @@ function formatTaskTiming(ms) {
 
 function formatTaskTokens(value, partial) {
   return Number.isFinite(value) ? (partial ? "≥" : "") + formatTokenCount(value) : "—";
+}
+
+function formatDashboardTiming(ms) {
+  if (!(ms >= 3600000)) return formatTaskTiming(ms);
+  const seconds = Math.floor(ms / 1000);
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
 }
 
 function getTaskElapsedSeconds(task) {
@@ -2530,11 +2674,16 @@ function drawTokenAxes(context, series, width, height, period = tokenPeriod) {
   const maximum = Math.max(1, ...series.map(item => item.tokens));
   context.save();
   context.fillStyle = "rgba(71,109,128,.85)";
-  context.font = '12px "Segoe UI Variable", sans-serif';
+  context.font = tokenAxisFont;
   context.textBaseline = "middle";
   context.textAlign = "right";
   for (const ratio of [1, .5, 0]) {
     const y = padding.top + (height - padding.top - padding.bottom) * (1 - ratio);
+    context.strokeStyle = "rgba(71,109,128,.12)";
+    context.beginPath();
+    context.moveTo(padding.left, Math.round(y) + .5);
+    context.lineTo(width - padding.right, Math.round(y) + .5);
+    context.stroke();
     context.fillText(formatTokenCount(maximum * ratio, true), padding.left - 7, y);
   }
 
@@ -2731,7 +2880,6 @@ function renderTokenUsageModal(animate = false) {
 }
 
 function renderTokenUsage(usage = {}) {
-  elements.tokenOverviewTitle.textContent = t(usage.cached ? "tokenUsageCachedTitle" : "tokenUsageTitle");
   elements.tokenOverview.classList.toggle("is-unavailable", !usage.available);
   renderLedgers();
   requestAnimationFrame(drawTokenSparkline);
@@ -2861,7 +3009,6 @@ function renderLedgers() {
   const officialState = !official.available ? "" : official.cached ? t("ledgerAccountCached") : t("ledgerAccount");
   setChip(elements.ledgerOfficialChip, officialState, official.cached ? "warn" : "ok");
   setChip(elements.ledgerOfficialState, official.ratePerMillion === null && official.available ? t("ledgerNoRate") : officialState, official.cached || official.ratePerMillion === null ? "warn" : "ok");
-  elements.tokenLifetimeLabel.textContent = t("ledgerTokens");
   elements.lifetimeTokenValue.textContent = tokens(official.tokens);
   elements.ledgerOfficialTokens.textContent = tokens(official.tokens);
   elements.ledgerOfficialCost.textContent = ledgerCost(official.costUsd, false);
@@ -2872,7 +3019,6 @@ function renderLedgers() {
   elements.totalWorkDaysValue.textContent = days;
   elements.ledgerOfficialDays.textContent = days;
   elements.ledgerOfficialDailyTokens.textContent = Number.isFinite(official.dailyTokens) ? formatTokenCount(Math.round(official.dailyTokens)) : t("tokenUnavailable");
-  elements.ledgerOfficialDaily.textContent = ledgerCost(official.dailyCostUsd, false);
   elements.ledgerOfficialDailyCost.textContent = ledgerCost(official.dailyCostUsd, false);
 
   const combinedState = combined.thirdParty.count ? t("ledgerThirdPartyModels", { count: combined.thirdParty.count })
@@ -2884,12 +3030,13 @@ function renderLedgers() {
   elements.ledgerCombinedTokensDetail.textContent = combinedTokens;
   elements.ledgerCombinedCost.textContent = ledgerCost(combined.costUsd, combined.partial);
   elements.ledgerCombinedCostDetail.textContent = ledgerCost(combined.costUsd, combined.partial);
-  elements.estimatedCostValue.textContent = ledgerCost(combined.codex.costUsd, false);
-  elements.ledgerManualCost.textContent = combined.thirdParty.count ? ledgerCost(combined.thirdParty.costUsd, combined.thirdParty.unpriced > 0) : "—";
   elements.ledgerBaseTokens.textContent = tokens(combined.codex.tokens);
   elements.ledgerBaseCost.textContent = ledgerCost(combined.codex.costUsd, false);
   elements.ledgerAddonTokens.textContent = tokens(combined.thirdParty.tokens);
   elements.ledgerAddonCost.textContent = ledgerCost(combined.thirdParty.count ? combined.thirdParty.costUsd : 0, combined.thirdParty.unpriced > 0);
+  elements.ledgerOfficialDaily.textContent = elements.ledgerOfficialDailyCost.textContent;
+  elements.estimatedCostValue.textContent = elements.ledgerBaseCost.textContent;
+  elements.ledgerManualCost.textContent = elements.ledgerAddonCost.textContent;
   const share = combined.tokens ? combined.thirdParty.tokens / combined.tokens * 100 : 0;
   elements.ledgerSplitBar.style.setProperty("--manual-share", `${share}%`);
   elements.ledgerCodexShare.textContent = tokens(combined.codex.tokens);
@@ -2910,7 +3057,7 @@ function renderComposition(rows) {
   const list = elements.overviewModelList;
   const bar = elements.overviewCompositionBar;
   list.replaceChildren(); bar.replaceChildren();
-  const limit = innerHeight < 760 ? 2 : 3;
+  const limit = 3;
   const displayed = rows.slice(0, limit);
   const rest = rows.slice(limit);
   if (rest.length) displayed.push({ key: "other", label: t("overviewOtherModels", { count: rest.length }), group: "",
@@ -2918,18 +3065,28 @@ function renderComposition(rows) {
     partial: rest.some(row => row.partial || row.costUsd === null), estimated: rest.some(row => row.estimated) });
   const priced = displayed.filter(row => row.costUsd > 0);
   const total = priced.reduce((sum, row) => sum + row.costUsd, 0);
-  priced.slice(0, 6).forEach((row, index) => {
-    const segment = document.createElement("i");
-    segment.dataset.series = String(index);
-    segment.style.setProperty("--share", `${row.costUsd / total * 100}%`);
-    bar.append(segment);
+  let offset = 0;
+  priced.forEach((row, index) => {
+    const share = row.costUsd / total * 100;
+    const arc = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    arc.dataset.series = String(index);
+    arc.setAttribute("cx", "50");
+    arc.setAttribute("cy", "50");
+    arc.setAttribute("r", "39");
+    arc.setAttribute("pathLength", "100");
+    arc.setAttribute("stroke-dasharray", `${share} ${100 - share}`);
+    arc.setAttribute("stroke-dashoffset", String(-offset));
+    bar.append(arc);
+    offset += share;
   });
-  bar.hidden = !priced.length;
+  bar.toggleAttribute("hidden", !priced.length);
   if (!rows.length) {
     const empty = document.createElement("p"); empty.className = "empty-state"; empty.textContent = t("modelCostEmpty");
     list.append(empty); return;
   }
-  const maximum = Math.max(1, ...rows.map(row => row.costUsd || 0));
+  const percent = new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US", {
+    style: "percent", maximumFractionDigits: 1
+  });
   displayed.forEach(row => {
     const item = document.createElement("button");
     item.type = "button"; item.className = "overview-model-row";
@@ -2941,12 +3098,14 @@ function renderComposition(rows) {
     const strong = document.createElement("strong"); strong.textContent = row.label;
     const group = document.createElement("small"); group.textContent = row.group;
     name.append(strong, group);
-    const meter = document.createElement("span"); meter.className = "model-mini-bar";
-    meter.style.setProperty("--share", `${(row.costUsd || 0) / maximum * 100}%`);
+    const share = document.createElement("small");
+    share.className = "composition-share";
+    share.textContent = total > 0 && Number.isFinite(row.costUsd) ? percent.format(row.costUsd / total) : "—";
+    if (share.textContent !== "—") share.title = t("pricedCostShare", { share: share.textContent });
     const value = document.createElement("span"); value.className = "model-value";
     value.textContent = compositionStatus(row);
     value.classList.toggle("is-unpriced", !Number.isFinite(row.costUsd));
-    item.append(swatch, name, meter, value);
+    item.append(swatch, name, value, share);
     list.append(item);
   });
 }
@@ -3293,7 +3452,7 @@ function setTaskSpeedLabel(node, tier, price = false) {
   const ink = document.createElement("b"); ink.className = "speed-ink"; ink.textContent = text;
   const sparks = document.createElement("i"); sparks.className = "speed-particles"; sparks.setAttribute("aria-hidden", "true");
   for (let i = 0; i < 6; i++) sparks.append(document.createElement("i"));
-  node.append(ink, sparks);
+  ink.append(sparks); node.append(ink);
 }
 
 function appendTaskSpeed(node, task) {
@@ -3545,19 +3704,6 @@ function renderActiveTaskRecords() {
     ? `${activeTasksTruncated ? "≥" : ""}${stats.running}`
     : "—";
   elements.activeTaskPending.textContent = String(stats.pending);
-  elements.activeTaskElapsed.textContent = formatTaskDuration(
-    stats.longestElapsedSeconds
-  );
-  elements.activeTaskTotalCost.textContent = formatUsd(
-    stats.highestEstimatedCostUsd
-  );
-  elements.activeTaskAverageTime.textContent = averageTime;
-  elements.activeTaskAverageCost.textContent = averageCost;
-  elements.activeTaskTotalCount.textContent = formatTokenCount(stats.totalTaskCount);
-  elements.activeTaskTotalElapsed.textContent = formatTaskDuration(
-    stats.totalElapsedSeconds
-  );
-
   elements.activeTaskDetailRunning.textContent = activeTasksAvailable
     ? `${activeTasksTruncated ? "≥" : ""}${stats.running}`
     : "—";
@@ -3576,6 +3722,15 @@ function renderActiveTaskRecords() {
   elements.activeTaskDetailTotalElapsed.textContent = formatTaskDuration(
     stats.totalElapsedSeconds
   );
+  elements.activeTaskElapsed.textContent = stats.longestElapsedSeconds >= 3600
+    ? formatDashboardTiming(stats.longestElapsedSeconds * 1000) : elements.activeTaskDetailLongest.textContent;
+  elements.activeTaskTotalElapsed.textContent = stats.totalElapsedSeconds >= 3600
+    ? formatDashboardTiming(stats.totalElapsedSeconds * 1000) : elements.activeTaskDetailTotalElapsed.textContent;
+  elements.activeTaskAverageTime.textContent = stats.averageElapsedSeconds >= 3600
+    ? formatDashboardTiming(stats.averageElapsedSeconds * 1000) : averageTime;
+  elements.activeTaskTotalCost.textContent = elements.activeTaskDetailHighestCost.textContent;
+  elements.activeTaskAverageCost.textContent = averageCost;
+  elements.activeTaskTotalCount.textContent = elements.activeTaskDetailTotalCount.textContent;
 }
 
 function renderActiveTaskClock() {
@@ -3638,13 +3793,21 @@ function renderActiveTaskPreview() {
     identity.className = "active-task-preview-identity";
     const project = document.createElement("strong");
     project.textContent = task.projectName || t("activeTaskProjectFallback");
+    identity.append(project);
+    const tier = document.createElement("span");
+    tier.className = "queue-tier";
+    appendTaskSpeed(tier, task);
+
     const model = document.createElement("span");
-    const modelNames = getActiveTaskModelNames(task);
-    model.textContent = pending
-      ? t(pendingTaskStatusKey(task))
-      : (modelNames.length ? modelNames.slice(0, 2).join("; ") : "—");
-    appendTaskSpeed(project, task);
-    identity.append(project, model);
+    model.className = "active-task-preview-model";
+    const modelNames = pending ? [t(pendingTaskStatusKey(task))] : getActiveTaskModelNames(task).slice(0, 2);
+    for (const name of modelNames) {
+      const label = document.createElement("span");
+      label.textContent = name;
+      if (model.childElementCount) model.append(" ");
+      model.append(label);
+    }
+    if (!modelNames.length) model.textContent = "—";
 
     const elapsed = document.createElement("strong");
     elapsed.className = "active-task-preview-elapsed";
@@ -3657,7 +3820,7 @@ function renderActiveTaskPreview() {
     cost.className = "active-task-preview-cost";
     cost.dataset.costSpeed = task.telemetry?.serviceTier || "";
     cost.textContent = formatActiveTaskCost(task);
-    row.append(dot, identity, elapsed, cost);
+    row.append(dot, identity, tier, model, elapsed, cost);
     elements.activeTaskPreviewList.append(row);
   });
 }
@@ -3702,19 +3865,131 @@ function appendTaskContext(item, task, pending = false) {
 }
 
 function confirmAllCompletedTasks() {
-  for (const task of pendingTasks.filter(task => task.outcome === "completed")) dismissedPendingTaskIds.add(activeTaskIdentity(task));
+  const visible = new Set([...elements.activeTaskList.querySelectorAll("[data-dismiss-step]")].map(button => button.dataset.dismissStep));
+  for (const task of [...pendingTasks, ...nestedTaskSteps.filter(task => visible.has(activeTaskIdentity(task)))]) {
+    if (task.outcome === "completed") dismissedPendingTaskIds.add(activeTaskIdentity(task));
+  }
   pendingTasks = pendingTasks.filter(task => task.outcome !== "completed");
   renderActiveTaskPreview();
   renderActiveTaskDetails();
 }
 
 let monitorUpdateState = null;
+let accountProfile = null;
+let notificationState = { revision: -1, items: [], unread: 0 };
+const noticeTypes = {
+  probability: ['noticeProbability', 'pulse', 'quota', 'forecast'],
+  promise: ['noticePromise', 'calendar', 'quota', 'forecast'],
+  credit: ['noticeCredit', 'ticket', 'quota', 'credits'],
+  globalReset: ['noticeGlobal', 'refresh', 'quota', 'official'],
+  codexAvailable: ['noticeCodexAvailable', 'download', 'updates', 'timeline'],
+  monitorAvailable: ['noticeMonitorAvailable', 'mark', 'updates', 'timeline'],
+  codexInstalled: ['noticeInstalled', 'check', 'updates', 'timeline']
+};
+
+function renderAccountProfile(value = accountProfile) {
+  accountProfile = value;
+  const email = value?.email || '';
+  const image = value?.avatar || '';
+  elements.accountEmail.textContent = email || t('accountUnavailable');
+  elements.accountInitial.textContent = email ? Array.from(email)[0].toLocaleUpperCase() : '◎';
+  elements.accountPicture.disabled = !email;
+  elements.accountPicture.title = email ? email + ' · ' + t('accountPictureSync') : t('accountUnavailable');
+  elements.accountImage.hidden = !image;
+  elements.accountInitial.hidden = !!image;
+  if (image && elements.accountImage.getAttribute('src') !== image) elements.accountImage.src = image;
+  if (!image) elements.accountImage.removeAttribute('src');
+}
+
+function noticeDetail(item) {
+  if (item.version) return 'v' + item.version;
+  if (item.kind === 'credit') return t('noticeCreditCount', { count: item.count });
+  if (item.targetAt) return t('noticeTarget', { time: formatDate(item.targetAt / 1000) });
+  if (item.kind !== 'probability') return '';
+  return [24, 48].filter(hours => item['to' + hours] > item['from' + hours]).map(hours =>
+    t('noticeProbabilityWindow', { hours, from: item['from' + hours], to: item['to' + hours] })).join(' · ');
+}
+
+function renderNotifications(state = notificationState) {
+  if (!state || state.revision < notificationState.revision) return;
+  notificationState = state;
+  const unread = t('noticeUnread', { count: state.unread });
+  elements.notificationsButton.setAttribute('aria-label', t('notificationsTitle') + ' · ' + unread);
+  elements.notificationsButton.title = t('notificationsTitle') + ' · ' + unread;
+  elements.notificationsBadge.hidden = !state.unread;
+  elements.notificationsBadge.textContent = state.unread > 99 ? '99+' : String(state.unread);
+  elements.notificationsSummary.textContent = unread;
+  elements.notificationsMark.disabled = !state.unread;
+  if (elements.notificationsModal.hidden) return;
+  const focusedId = document.activeElement?.dataset.noticeId;
+  const rows = [];
+  for (const item of state.items) {
+    const type = noticeTypes[item.kind];
+    if (!type) continue;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'notice-row';
+    row.dataset.noticeId = item.id;
+    row.dataset.read = String(item.read);
+    row.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use/></svg><span><strong></strong><small></small></span><time></time>';
+    row.querySelector('use').setAttribute('href', '#icon-' + type[1]);
+    row.querySelector('strong').textContent = t(type[0]);
+    row.querySelector('small').textContent = noticeDetail(item);
+    row.querySelector('time').textContent = formatDate(item.at / 1000);
+    rows.push(row);
+  }
+  if (rows.length) elements.notificationList.replaceChildren(...rows);
+  else elements.notificationList.textContent = t('noticeEmpty');
+  if (focusedId) rows.find(row => row.dataset.noticeId === focusedId)?.focus({ preventScroll: true });
+}
+
+function closeNotifications(onHidden) {
+  closeSecondaryModal(elements.notificationsModal, elements.notificationsButton,
+    { onHidden: typeof onHidden === 'function' ? onHidden : undefined });
+}
+
+function initializeNotifications() {
+  const bridge = window.codexMonitor;
+  rendererUnsubscribers.push(bridge.onNotifications?.(renderNotifications));
+  bridge.readNotifications?.().then(renderNotifications).catch(() => {});
+  const refreshProfile = () => bridge.readAccountProfile?.().then(renderAccountProfile).catch(() => {});
+  refreshProfile();
+  const profileTimer = setInterval(() => { if (!document.hidden) refreshProfile(); }, 60000);
+  rendererUnsubscribers.push(() => clearInterval(profileTimer));
+  elements.accountPicture.addEventListener('click', async () => {
+    elements.accountPicture.disabled = true;
+    try {
+      renderAccountProfile(await bridge.syncAccountPicture());
+      if (!accountProfile?.avatar) elements.accountPicture.title = t('accountNoPhoto');
+    } finally { elements.accountPicture.disabled = !accountProfile?.email; }
+  });
+  elements.notificationsButton.addEventListener('click', () => {
+    openSecondaryModal(elements.notificationsModal, elements.notificationsClose);
+  });
+  elements.notificationsClose.addEventListener('click', closeNotifications);
+  elements.notificationsMark.addEventListener('click', async () => {
+    renderNotifications(await bridge.markNotificationsRead(notificationState.items.filter(item => !item.read).map(item => item.id)));
+    elements.notificationsClose.focus();
+  });
+  elements.notificationList.addEventListener('click', async event => {
+    const id = event.target.closest('[data-notice-id]')?.dataset.noticeId;
+    const item = notificationState.items.find(item => item.id === id);
+    if (!item) return;
+    if (!item.read) renderNotifications(await bridge.markNotificationsRead([id]));
+    closeNotifications(() => {
+      const [, , page, tab] = noticeTypes[item.kind];
+      window.Workbench.navigate(page, tab);
+      if (item.kind === 'monitorAvailable') elements.monitorUpdateStatus.scrollIntoView({ block: 'center' });
+    });
+  });
+}
 function renderMonitorUpdate(state = monitorUpdateState) {
   monitorUpdateState = state;
   if (!state) return;
-  const key = { checking: "monitorUpdateChecking", downloading: "monitorUpdateDownloading", ready: "monitorUpdateReady", error: "monitorUpdateError", development: "monitorUpdateDevelopment" }[state.status] || "monitorUpdateIdle";
+  const key = { available: state.downloadFailed ? "monitorDownloadFailed" : "monitorUpdateAvailable", checking: "monitorUpdateChecking", downloading: "monitorUpdateDownloading", ready: "monitorUpdateReady", error: "monitorUpdateError", development: "monitorUpdateDevelopment" }[state.status] || "monitorUpdateIdle";
   elements.monitorUpdateStatus.textContent = t(key, { version: state.version || state.currentVersion, percent: state.percent });
   elements.monitorUpdateStatus.dataset.state = state.status;
+  elements.monitorUpdateDownload.hidden = state.status !== "available";
   elements.monitorUpdateInstall.hidden = state.status !== "ready";
   elements.monitorUpdateCheck.disabled = ["checking", "downloading", "ready", "development"].includes(state.status);
 }
@@ -3742,23 +4017,33 @@ function createTaskModelRows(task) {
 function createTaskTreeCard(task, running, handoff) {
   const item = document.createElement("article");
   item.className = running ? "active-task-item is-running" : "active-task-item is-completed is-" + normalizePendingTaskOutcome(task.outcome);
+  const agent = task.taskKind === "subagent";
+  item.classList.toggle("task-agent-card", agent);
   const heading = document.createElement("div"); heading.className = "active-task-item-heading";
-  const project = document.createElement("strong"); project.textContent = task.projectName || t("activeTaskProjectFallback");
+  const project = document.createElement("strong");
+  project.textContent = agent ? t("taskKindSubagent") + " · " + (task.id?.slice(-8) || "—") : task.projectName || t("activeTaskProjectFallback");
+  project.title = task.projectName || "";
   const status = document.createElement("span"); status.textContent = t(running ? "activeTaskRunningStatus" : pendingTaskStatusKey(task));
   heading.append(project, status); appendTaskSpeed(heading, task); item.append(heading);
-  appendTaskContext(item, task, !running);
+  if (!agent) appendTaskContext(item, task, !running);
   const stats = document.createElement("div"); stats.className = "active-task-item-stats";
   appendActiveTaskStat(stats, t("activeTaskTimeLabel"), formatTaskDuration(running ? getTaskElapsedSeconds(task) : task.elapsedSeconds),
     running ? activeTasks.indexOf(task) : null);
   appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
-  item.append(stats, createTaskModelRows(task));
+  item.append(stats);
+  if (!agent) item.append(createTaskModelRows(task));
   if (task.hasUnpricedModels || task.partial) {
     const note = document.createElement("small"); note.className = "active-task-note";
     note.textContent = [task.hasUnpricedModels && t("activeTaskUnpriced"), task.partial && t("activeTaskPartialCost")].filter(Boolean).join(" · ");
     item.append(note);
   }
   const details = document.createElement("button"); details.type = "button"; details.className = "text-button";
-  details.textContent = t("taskDetails"); details.dataset.taskDetailId = activeTaskIdentity(task); item.append(details);
+  details.textContent = t("taskDetails"); details.dataset.taskDetailId = activeTaskIdentity(task);
+  const controls = document.createElement("div"); controls.className = "task-card-controls"; controls.append(details); item.append(controls);
+  if (!running && !handoff) {
+    const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.className = "text-button task-dismiss";
+    dismiss.textContent = t("dismissTaskCard"); dismiss.dataset.dismissStep = activeTaskIdentity(task); controls.append(dismiss);
+  }
   if (handoff) {
     const actions = document.createElement("div"); actions.className = "active-task-completed-actions";
     for (const [action, label, style] of [["return","activeTaskReturnCodex","active-task-return"],["confirm","activeTaskConfirm","primary active-task-confirm"]]) {
@@ -3783,11 +4068,11 @@ function renderActiveTaskDetails() {
   renderActiveTaskPreview();
   elements.activeTaskList.replaceChildren();
   renderActiveTaskRecords();
-  elements.confirmAllTasks.disabled = !pendingTasks.some(task => task.outcome === "completed");
 
   const rows = new Map();
   for (const task of [...activeTasks, ...pendingTasks, ...nestedTaskSteps]) {
     const key = activeTaskIdentity(task);
+    if (!activeTasks.includes(task) && dismissedPendingTaskIds.has(key)) continue;
     if (!rows.has(key)) rows.set(key, { task, children: [] });
   }
   const byTurn = new Map([...rows.values()].filter(row => row.task.id).map(row => [row.task.id, row]));
@@ -3826,9 +4111,16 @@ function renderActiveTaskDetails() {
       missingParents.get(key).children.push(row);
     } else siblings.push(row);
   }
-  function branch(row) {
+  const anchors = new Set();
+  for (const row of rows.values()) {
+    if (!activeTasks.includes(row.task) && !pendingTasks.includes(row.task)) continue;
+    for (let node = row; node && !anchors.has(node); node = node.parent) anchors.add(node);
+  }
+  function branch(row, familyVisible = false) {
     const { task } = row;
-    const children = row.children.map(branch).filter(Boolean);
+    const retained = familyVisible || anchors.has(row);
+    const children = row.children.map(child => branch(child, retained)).filter(Boolean);
+    if (!retained && !children.length) return null;
     if (row.missingId) {
       if (!children.length) return null;
       const group = document.createElement("div"); group.className = "task-tree-branch";
@@ -3845,7 +4137,8 @@ function renderActiveTaskDetails() {
     list.append(...children); wrap.append(item, list); return wrap;
   }
   for (const { goal, children, summary } of groups.values()) {
-    const entries = children.map(branch).filter(Boolean);
+    const retained = goal.goalStatus === "active" || Boolean(summary);
+    const entries = children.map(child => branch(child, retained)).filter(Boolean);
     const finished = summary && branch(summary);
     const query = elements.taskSearch.value.trim().toLowerCase();
     const matches = !query || String(goal.projectName || "").toLowerCase().includes(query);
@@ -3868,9 +4161,14 @@ function renderActiveTaskDetails() {
     const entry = branch(row);
     if (entry) elements.activeTaskList.append(entry);
   }
+  const dismissible = new Set([...elements.activeTaskList.querySelectorAll("[data-dismiss-step]")].map(button => button.dataset.dismissStep));
+  elements.confirmAllTasks.disabled = !pendingTasks.some(task => task.outcome === "completed") &&
+    !nestedTaskSteps.some(task => task.outcome === "completed" && dismissible.has(activeTaskIdentity(task)));
   if (!elements.activeTaskList.childElementCount) {
     const empty = document.createElement("p"); empty.className = "active-task-empty";
-    empty.textContent = t(rows.size ? "taskNoFilterMatch" : activeTasksAvailable ? "activeTaskEmptyDetail" : "activeTaskUnavailable");
+    const filtering = elements.taskSearch.value.trim() || elements.taskFilter.value !== "all";
+    empty.textContent = t(filtering && (anchors.size || taskGoals.some(goal => goal.goalStatus === "active")) ? "taskNoFilterMatch" :
+      activeTasksAvailable ? "activeTaskEmptyDetail" : "activeTaskUnavailable");
     elements.activeTaskList.append(empty);
   }
   elements.activeTaskList.scrollTop = previousScroll;
@@ -3899,7 +4197,7 @@ function renderTaskPerformance(task = latestPerformanceTask) {
   const firstTokenMs = previous?.ms ?? telemetry.firstTokenMs;
   elements.latestTaskFirstTokenLabel.textContent = t(previous ? "taskPreviousFirstToken" : "taskFirstToken");
   elements.latestTaskFirstToken.textContent = valid(firstTokenMs)
-    ? formatTaskTiming(firstTokenMs) : "—";
+    ? formatDashboardTiming(firstTokenMs) : "—";
   elements.latestTaskFirstToken.title = previous
     ? `${firstTokenMs} ms. ${t("taskPreviousFirstTokenHint", { project: previous.projectName || t("activeTaskProjectFallback"), time: formatDate(previous.endedAt) })}`
     : valid(firstTokenMs) ? `${firstTokenMs} ms` : t("noData");
@@ -3920,11 +4218,12 @@ function renderTaskPerformance(task = latestPerformanceTask) {
     ? (outputSpan ? "taskLastOutputSpan" : "taskLastStream")
     : (outputSpan ? "taskOutputSpan" : "taskStreamingDuration"));
   elements.latestTaskStreamingDuration.textContent = valid(streamMs)
-    ? formatTaskTiming(streamMs) : latest ? t("taskTimingNotLogged") : "—";
+    ? formatDashboardTiming(streamMs) : latest ? t("taskTimingNotLogged") : "—";
   const streamEvidence = t(outputSpan ? "taskOutputSpanEvidence" : "taskStreamingEvidence");
   elements.latestTaskStreamingDuration.title = priorStream
     ? `${streamEvidence} ${t("taskPreviousStreamHint", { project: priorStream.projectName || t("activeTaskProjectFallback"), time: formatDate(priorStream.endedAt) })}`
     : streamEvidence;
+  if (valid(streamMs)) elements.latestTaskStreamingDuration.title = formatTaskTiming(streamMs) + " · " + elements.latestTaskStreamingDuration.title;
   setTaskSpeedLabel(elements.latestTaskServiceTier, telemetry.serviceTier);
   setTaskSpeedLabel(document.getElementById("taskPriceFactor"), telemetry.serviceTier, true);
   elements.latestTaskServiceTier.title = t("taskTierEvidence");
@@ -3960,6 +4259,10 @@ function renderActiveTasks(result = {}) {
   elements.taskConcurrency.setAttribute("aria-label", concurrentHint);
   elements.taskConcurrency.classList.toggle("is-running", activeTasksAvailable && activeTasks.length > 0);
   activeTaskRecords = normalizeActiveTaskRecords(result.records);
+  const rate = result.historyCostPerSecond;
+  elements.historyCostRate.textContent = Number.isFinite(rate) && rate >= 0
+    ? `$${rate === 0 ? "0.00" : new Intl.NumberFormat("en-US", { maximumSignificantDigits: 4 }).format(rate)}/s` : "—";
+  elements.historyCostRateMetric.title = t("historyCostRateHint");
   queueTaskHandoffs(result);
   mergePendingTasks();
   activeTaskObservedAt = Number.isFinite(result.observedAt) ? result.observedAt : null;
@@ -3995,10 +4298,17 @@ function closeActiveTasks() {
 }
 
 async function handlePendingTaskAction(event) {
+  const step = event.target.closest("[data-dismiss-step]");
+  if (step) {
+    dismissedPendingTaskIds.add(step.dataset.dismissStep);
+    renderActiveTaskDetails();
+    (elements.activeTaskList.querySelector("button") || elements.taskFilter).focus({ preventScroll:true });
+    return;
+  }
   const button = event.target.closest("[data-pending-task-action]");
   if (!button) return;
-  const index = Number(button.dataset.pendingTaskIndex);
-  if (!Number.isInteger(index) || !pendingTasks[index]) return;
+  const index = pendingTasks.findIndex(task => activeTaskIdentity(task) === button.dataset.pendingTaskId);
+  if (index < 0) return;
   const action = button.dataset.pendingTaskAction;
   dismissedPendingTaskIds.add(activeTaskIdentity(pendingTasks[index]));
   pendingTasks.splice(index, 1);
@@ -4051,13 +4361,17 @@ function openClientUpdateHistory() {
 }
 
 function closeClientUpdateHistory() {
-  closeSecondaryModal(elements.clientUpdateHistoryModal, elements.clientUpdateCard);
+  closeSecondaryModal(elements.clientUpdateHistoryModal, elements.notificationsButton);
 }
 
 function formatSubscriptionPlan(planType) {
   const normalized = String(planType || "unknown").toLowerCase();
   const names = {
-    prolite: "PRO LITE",
+    go: "Go",
+    plus: "Plus",
+    prolite: "Pro 100",
+    pro: "Pro 200",
+    promax: "Pro 500",
     self_serve_business_usage_based: "BUSINESS",
     enterprise_cbp_usage_based: "ENTERPRISE"
   };
@@ -4147,9 +4461,9 @@ function renderOnline(snapshot) {
   elements.connectionStatusButton.disabled = false;
   elements.connectionStatusButton.title = t("openConnectionStatus");
   elements.connectionStatusButton.setAttribute("aria-label", t("openConnectionStatus"));
-  elements.connectionLabel.textContent = t("connected", {
-    plan: formatSubscriptionPlan(data.planType)
-  });
+  const subscriptionPlan = snapshot.subscription?.planType;
+  const plan = subscriptionPlan && subscriptionPlan !== "unknown" ? subscriptionPlan : data.planType;
+  elements.connectionLabel.textContent = t("connected", { plan: formatSubscriptionPlan(plan) });
   elements.connectionLabel.disabled = snapshot.subscription?.available !== true;
   elements.connectionLabel.title = elements.connectionLabel.disabled ? "" : t("openSubscription");
   elements.connectionLabel.setAttribute(
@@ -4165,7 +4479,8 @@ function renderOnline(snapshot) {
     elements.fiveHourProgress,
     elements.fiveHourUsed,
     data.windows.fiveHour,
-    !data.windows.fiveHour
+    !data.windows.fiveHour,
+    !data.windows.fiveHour && Boolean(data.windows.weekly) && ["prolite", "pro", "promax"].includes(plan)
   );
   setQuota(
     elements.weeklyPanel,
@@ -4175,6 +4490,7 @@ function renderOnline(snapshot) {
     elements.weeklyUsed,
     data.windows.weekly
   );
+  elements.reservePanel.hidden = !data.reserve;
   setQuota(
     elements.reservePanel,
     elements.reserveReset,
@@ -4186,6 +4502,7 @@ function renderOnline(snapshot) {
   );
 
   renderWeeklyProjection(data.weeklyProjection);
+  renderWeeklyPace(data.weeklyPace);
   renderResetCredits(data.resets, data.events.newReset, data.events.manualReset);
   renderClientUpdate(snapshot.clientUpdate);
   if (!elements.subscriptionModal.hidden) renderSubscriptionDetails();
@@ -4194,6 +4511,7 @@ function renderOnline(snapshot) {
 function renderOffline(snapshot) {
   connectionState = "offline";
   renderWeeklyProjection(null);
+  renderWeeklyPace(null);
   elements.connectionStrip.className = "connection-strip is-offline";
   elements.connectionStatusButton.disabled = false;
   elements.connectionStatusButton.title = t("openConnectionStatus");
@@ -4216,6 +4534,11 @@ function renderOffline(snapshot) {
 }
 
 function updateLastChecked() {
+  if (connectionState === "online" && elements.weeklyPace.dataset.level !== "pending") {
+    const pace = lastQuotaData?.weeklyPace;
+    const now = Date.now() / 1000;
+    if (pace && (pace.resetAt <= now || (Number.isFinite(pace.emptyAt) && pace.emptyAt <= now))) renderWeeklyPace(pace, now);
+  }
   if (connectionState === "online" && !elements.weeklyProjectionMarker.hidden &&
       latestSnapshot?.data?.weeklyProjection?.fiveResetAt <= Date.now() / 1000) renderWeeklyProjection(null);
   if (!latestSnapshot?.checkedAt) {
@@ -4376,9 +4699,18 @@ async function initialize() {
   } });
   workbenchReady = true;
   applyLanguage(); applyBackground(); initializeCropper();
+  document.fonts.ready.then(() => {
+    if (window.Workbench.visible(elements.tokenUsageChart)) renderTokenChart(false);
+    drawTokenSparkline();
+  });
   initializePetControls(settings);
   renderClientUpdate(); renderTokenUsage(); renderTokenCost(); renderActiveTasks();
   const click = (id, callback) => document.getElementById(id).addEventListener("click", callback);
+  click("manualResetButton", () => {
+    window.Workbench.navigate("quota", "credits", { focus: false });
+    elements.consumedResetHeading.focus({ preventScroll: true });
+    elements.consumedResetHeading.scrollIntoView({ block: "nearest" });
+  });
   for (const [ids, close] of [
     [["activeTaskClose","activeTaskDone"],closeActiveTasks],
     [["tokenUsageClose","tokenUsageDone"],closeTokenUsage],
@@ -4392,7 +4724,7 @@ async function initialize() {
     [["statScopeClose","statScopeDone"],()=>closeStatScope()],
     [["taskDetailClose"],closeTaskDetail]
   ]) for (const id of ids) click(id,()=>close());
-  for (const [id, open] of [["connectionStatusButton",openConnectionStatus],["connectionLabel",openSubscription],["resetCreditButton",openResetCredits],["officialResetButton",openOfficialResetHistory],["clientUpdateCard",openClientUpdateHistory],["activeTaskCard",openActiveTasks],["taskPerformance",openActiveTasks]]) {
+  for (const [id, open] of [["connectionStatusButton",openConnectionStatus],["connectionLabel",openSubscription],["resetCreditButton",openResetCredits],["officialResetButton",openOfficialResetHistory],["activeTaskCard",openActiveTasks],["taskPerformance",openActiveTasks]]) {
     click(id,open);
     const node=document.getElementById(id);
     if (node.tagName !== "BUTTON") node.addEventListener("keydown",event=>{
@@ -4475,7 +4807,13 @@ async function initialize() {
     finally{button.disabled=false;}
   });
   click("cancelAppearance",()=>{backgroundAppearance={...savedAppearance};backgroundOpacity=savedBackgroundOpacity;applyBackground();document.getElementById("appearanceStatus").textContent="";});
+  initializeNotifications();
   const update=await window.codexMonitor.readMonitorUpdate?.();renderMonitorUpdate(update);
+  click("monitorUpdateDownload", async () => {
+    elements.monitorUpdateDownload.disabled = true;
+    try { renderMonitorUpdate(await window.codexMonitor.downloadMonitorUpdate(monitorUpdateState?.version)); }
+    finally { elements.monitorUpdateDownload.disabled = false; }
+  });
   click("monitorUpdateCheck",async()=>renderMonitorUpdate(await window.codexMonitor.checkMonitorUpdate()));
   click("monitorUpdateInstall",async()=>{elements.monitorUpdateInstall.disabled=true;try{await window.codexMonitor.installMonitorUpdate();}finally{elements.monitorUpdateInstall.disabled=false;}});
   rendererUnsubscribers.push(window.codexMonitor.onMonitorUpdate?.(renderMonitorUpdate));
@@ -4510,13 +4848,14 @@ async function initialize() {
     }
     if(event.key!=="Escape")return;
     if(!elements.cropModal.hidden){if(!elements.cropApply.disabled)closeCropModal();}
+    else if(!elements.notificationsModal.hidden)closeNotifications();
     else if(!elements.manualModal.hidden)closeManualDialog();
     else if(!elements.statScopeModal.hidden)closeStatScope();
     else if(!elements.taskInterruptionModal.hidden)closeTaskInterruptionAlert();
     else if(!elements.connectionStatusModal.hidden)closeConnectionStatus();
     else if(!elements.taskDetailModal.hidden)closeTaskDetail();
   });
-  for(const [node,close]of [[elements.taskDetailModal,closeTaskDetail],[elements.connectionStatusModal,closeConnectionStatus],[elements.statScopeModal,()=>closeStatScope()],[elements.manualModal,closeManualDialog],[elements.cropModal,()=>{if(!elements.cropApply.disabled)closeCropModal();}]])node.addEventListener("click",event=>{if(event.target===node)close();});
+  for(const [node,close]of [[elements.notificationsModal,closeNotifications],[elements.taskDetailModal,closeTaskDetail],[elements.connectionStatusModal,closeConnectionStatus],[elements.statScopeModal,()=>closeStatScope()],[elements.manualModal,closeManualDialog],[elements.cropModal,()=>{if(!elements.cropApply.disabled)closeCropModal();}]])node.addEventListener("click",event=>{if(event.target===node)close();});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){cancelAnimationFrame(tokenChartAnimationFrame);tokenChartAnimationActive=false;}
     else if(presentationDirty&&latestSnapshot){render(latestSnapshot);drawTokenSparkline();}

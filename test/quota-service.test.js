@@ -33,15 +33,16 @@ test("goal handoff follows the goal transition and a resumed interruption never 
   const step = {id:"step",threadId:"owner",startedAt:90,...goal};
   const free = {id:"free",rootTurnId:"free",threadId:"free-thread",startedAt:91};
   const terminal = (task,outcome) => ({...task,outcome,endedAt:102,completedAt:102000,explicitTerminal:true});
-  let raw = {available:true,goals:[goal],tasks:[step,free],terminalTasks:[]};
+  const archived = {...terminal(step,"abnormal-interrupted"),id:"archived",completedAt:81000,endedAt:81};
+  let raw = {available:true,goals:[goal],tasks:[step,free],terminalTasks:[archived]};
   const service = new QuotaService({appStatePath:path.join(directory,"state.json"),client:{dispose(){}},costUsageReader:emptyCostUsageReader,
     activeTaskReader:{read:async now=>({...raw,observedAt:now})}});
   t.after(()=>service.dispose());
-  await service.readActiveTasks(100000);
-  raw.tasks=[]; raw.terminalTasks=[terminal(step,"completed"),terminal(free,"manual-interrupted")];
+  assert.deepEqual((await service.readActiveTasks(100000)).nestedSteps,[]);
+  raw.tasks=[]; raw.terminalTasks=[archived,terminal(step,"completed"),terminal(free,"manual-interrupted")];
   const between=await service.readActiveTasks(103000);
   assert.equal(between.pendingTasks.length,0);
-  assert.equal(between.nestedSteps[0].id,"step");
+  assert.deepEqual(between.nestedSteps.map(task=>task.id),["step"]);
   assert.equal(between.latestTask.telemetry.serviceTier,"Fast");
   raw.tasks=[{...free,id:"next",continuationOf:"free",startedAt:104}];
   const resumed=await service.readActiveTasks(119000);

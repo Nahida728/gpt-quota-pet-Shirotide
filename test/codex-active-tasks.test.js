@@ -500,6 +500,19 @@ test("recovers completed and interrupted aggregate statistics from live and arch
   assert.equal(result.history.abnormalInterruptedTaskCount, 1);
   assert.ok(result.history.totalElapsedSeconds >= 45);
   assert.ok(result.history.totalEstimatedCostUsd > 0);
+  assert.deepEqual(result.history.costRateSample, { seconds: 30, usd: result.history.totalEstimatedCostUsd });
+  const restored = normalizeActiveTaskResult({ available: true, tasks: [], history: JSON.parse(JSON.stringify(result.history)) });
+  assert.deepEqual(restored.history.costRateSample, result.history.costRateSample);
+  const legacy = JSON.parse(JSON.stringify(result.history));
+  delete legacy.costRateSample;
+  delete legacy.legacyFloor.costRateSample;
+  for (const entry of legacy.rolloutIndex) {
+    delete entry.history.costRateSample;
+    entry.fingerprint = "0".repeat(64);
+  }
+  const backfilled = await reader.read(Date.now() + 1, legacy);
+  assert.deepEqual(backfilled.history.costRateSample, result.history.costRateSample);
+  assert.equal(backfilled.history.totalTaskCount, result.history.totalTaskCount);
   assert.ok(result.terminalTasks.some(task => (
     task.id === "manual" && task.outcome === "manual-interrupted"
   )));

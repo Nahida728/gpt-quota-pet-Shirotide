@@ -25,6 +25,35 @@ test("GPT-6.2 Astra and Sol price Standard cache and per-call long context indep
   }
 });
 
+test("GPT-6.3 Astra and MiniMax M4 retain their own cache, context and speed pricing", () => {
+  const usage = { inputTokens: 272000, cachedInputTokens: 100000, cacheWriteInputTokens: 10000, outputTokens: 20000 };
+  const astra = "openai/gpt-6.3-astra-2026-12-14";
+  assert.equal(calculateUsageCost(astra, usage).cost, 2.236);
+  assert.equal(calculateUsageCost(astra, { ...usage, inputTokens: 272001 }, "Fast").cost, 8.144032);
+  assert.equal(calculateUsageCost(astra, { ...usage, cacheWriteLongInputTokens: 10000 }).cost, 2.336);
+  const m4 = { inputTokens: 600000, cachedInputTokens: 100000, outputTokens: 10000 };
+  assert.equal(calculateUsageCost("MiniMax-M4", m4).cost, .436);
+  assert.equal(calculateUsageCost("router/MiniMax-M4-Highspeed-thinking", m4).cost, .872);
+  const raw = { input_tokens: 500000, cached_input_tokens: 100000, output_tokens: 10000 };
+  const summary = summarizeRolloutLines([{ lines: record("minimax/minimax-m4", raw) }]);
+  assert.equal(summary.models[0].inputTokens, 600000);
+  assert.equal(summary.estimatedCostUsd, .436);
+  for (const model of ["minimax-m4", "minimax-m4-highspeed"]) assert.equal(calculateUsageCost(model, usage), null);
+  for (const model of ["gpt-6.3-sol", "gpt-6.3-astra-custom", "minimax-m4.1", "minimax-m4-plus"]) {
+    assert.equal(calculateUsageCost(model, m4), null);
+  }
+});
+
+test("M4 mixed calls with unpublished cache writes stay pending, including weighted units", () => {
+  const lines = record("minimax-m4", { input_tokens: 1000, output_tokens: 500 });
+  const write = record("minimax-m4", { input_tokens: 5000, cache_creation_input_tokens: 1000, output_tokens: 1000 });
+  const result = summarizeRolloutLines([{ lines: [...lines, ...write], appliedTier: "Fast" }]);
+  assert.equal(result.hasUnpricedModels, true);
+  assert.equal(result.models[0].estimatedCostUsd, null);
+  assert.equal(result.models[0].pricingUnits.write, 2000);
+  assert.equal(result.models[0].inputTokens, 7000);
+});
+
 test("official Claude generations and routed/date aliases keep their own published rates", () => {
   const usage = { inputTokens: 100000, cachedInputTokens: 10000, outputTokens: 1000 };
   const cases = [["claude-sonnet-5-5", .191], ["router/anthropic/claude-sonnet-5.5-20260928-thinking", .191],

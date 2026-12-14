@@ -1,8 +1,9 @@
 // USD / million text tokens, Standard/global API equivalents.
 // No gateway markup, subscription charge, tool fee or cache-storage time is inferred.
-const PRICING_DATE = "2026-11-17";
+const PRICING_DATE = "2026-12-14";
 const SOURCES = Object.freeze({
   OpenAI: "https://developers.openai.com/api/docs/pricing",
+  Astra63: "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
   Anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   Google: "https://ai.google.dev/gemini-api/docs/pricing",
   xAI: "https://docs.x.ai/developers/pricing",
@@ -22,6 +23,8 @@ const context = (threshold, input = 2, output = 1.5, inclusive = false) => ({
 });
 
 add("gpt-6.1-terra", "OpenAI", 1, .05, 5, { cacheWrite: 1.25, cacheWriteLong: 2.5, ...context(272000) });
+add("gpt-6.3-astra", "OpenAI", 8, .4, 40, { cacheWrite: 10, cacheWriteLong: 20, ...context(272000),
+  source: SOURCES.Astra63 });
 add("gpt-6.2-astra", "OpenAI", 8, .4, 40, { cacheWrite: 10, cacheWriteLong: 20, ...context(272000) });
 add("gpt-6.2-sol", "OpenAI", 2, .1, 10, { cacheWrite: 2.5, cacheWriteLong: 5, ...context(272000) });
 add("gpt-5.4-nano", "OpenAI", .2, .02, 1.25);
@@ -89,6 +92,8 @@ add("glm-5.3-flashx glm-5.3-flashx-legal", "Z.AI", .37, .075, 1.25);
 add("glm-5.1", "Z.AI", 1.4, .26, 4.4);
 add("glm-5", "Z.AI", 1, .2, 3.2);
 add("glm-4.7 glm-4.6", "Z.AI", .6, .11, 2.2);
+add("minimax-m4", "MiniMax", .8, .05, 3.1, { cacheWrite: null });
+add("minimax-m4-highspeed", "MiniMax", 1.6, .1, 6.2, { cacheWrite: null });
 add("minimax-m3", "MiniMax", .3, .06, 1.2, context(512000, 2, 2));
 add("minimax-m3.1-flash", "MiniMax", .15, .015, .6);
 // Global Qwen USD basis; regional and reseller prices can differ.

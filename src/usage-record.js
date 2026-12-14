@@ -7,7 +7,8 @@ function tokenUsageInfo(record) {
     total_token_usage: record.payload?.thread_token_usage,
     time_to_first_token_ms: record.payload?.time_to_first_token_ms,
     streaming_duration_ms: record.payload?.streaming_duration_ms ?? record.payload?.stream_duration_ms,
-    service_tier: record.payload?.service_tier ?? record.payload?.serviceTier
+    service_tier: record.payload?.service_tier ?? record.payload?.serviceTier,
+    reasoning_effort: record.payload?.reasoning_effort ?? record.payload?.reasoningEffort ?? record.payload?.effort
   };
   return null;
 }

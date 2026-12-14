@@ -1229,6 +1229,11 @@ than assuming a launch replaced an older single-instance process.
 - GPT-6.2 Astra and Sol use separate Standard API rates and the per-request
   threshold above 272,000 input Tokens. Do not infer prices for unpublished
   variants or accelerated service tiers from the model name or task telemetry.
+- GPT-6.3 Astra also tiers above 272,000 input Tokens per request. MiniMax M4
+  and M4 Highspeed use distinct flat prices, no M3 threshold and no assumed
+  cache-write rate. Highspeed in a model name is not a service-tier signal.
+  Keep units for unpriced cache writes too: mixed calls must not turn a partial
+  subtotal into a fully priced model during aggregation or recovery.
 - Keep dated, first-party source URLs with the current Standard/global text
   pricing catalog. Recognize only explicit model versions and bounded route,
   snapshot and thinking aliases. Unknown model variants and unavailable cache
@@ -1264,4 +1269,12 @@ than assuming a launch replaced an older single-instance process.
 - Keep the goal ID, owner thread, root and parent turn IDs distinct. Use the goal database transition for a goal handoff. Count physical turns in the historical ledger and concurrency. A goal container adds neither usage nor a concurrent worker. Preserve historical conversations as children and take the goal tier from the owner's newest evidence across rollout copies.
 - A same-turn user input invalidates a provisional final answer. Honor explicit continuation attribution across samples, including a resumed interruption. User text and goal objectives stay outside task IPC.
 - Display the pricing multiplier beside concurrency. Speed ink, cost ink and circular accelerating particles have separate styles. Emit sparks across the full label along parallel upper-right trajectories in both tier labels and pricing capsules. Reduced motion retains both labels.
+- Normalize `presistent` to `persistent`. Only the latest evidenced owner effort
+  controls the purple gradient infinity glyph, independently of speed and cost.
+  Use the shared symmetric double loop instead of a font glyph with uneven
+  lobes. Color only its stroke, without a plate, knockout, border or shadow. Settings
+  that omit a tier preserve it; an explicit null clears it. Keep compact tails
+  free of raw settings. Particle trails stay within the label gutter and keep
+  their phase across refreshes. Sample acceleration at nonnegative animation
+  times within the moving phase; timeline offsets can span multiple cycles.
 - On Windows a topmost bit alone does not establish the pet's order among peers. Check overlapping, visible Codex windows above the pet while the preference is enabled and the pet is visible. Repair only the pet's HWND without activation.

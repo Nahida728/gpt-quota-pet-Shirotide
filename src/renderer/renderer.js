@@ -277,6 +277,8 @@ const i18n = {
     taskCacheHitRate: "缓存命中率",
     taskStreamingDuration: "流式输出时长",
     taskServiceTier: "输出速度挡位",
+    taskReasoningEffort: "推理强度",
+    taskPersistent: "持续推理",
     taskNotRecorded: "未记录",
     taskRateShort: "区间输出；tok/s",
     taskTelemetryScope: "最近观测回合（运行时同步）：{task}。范围为本机最近 7 天、最多 96 份普通/归档会话，不含其他设备或未写入日志的调用。首字响应读取官方日志耗时；总 Tokens 为回合输入（含缓存）加输出。峰值/最低为相邻日志间的输出速率，平均为输出 Tokens / 整个回合耗时，含工具等待，不是逐 Token 解码速度。缓存命中率为已观测调用的缓存输入 / 输入 Tokens，多模型按输入量加权，不含输出。缺失字段显示 —；不完整扫描只显示 Tokens 下限。",
@@ -919,6 +921,8 @@ const i18n = {
     taskCacheHitRate: "Cache hits",
     taskStreamingDuration: "Streaming duration",
     taskServiceTier: "Output speed tier",
+    taskReasoningEffort: "Reasoning effort",
+    taskPersistent: "Persistent reasoning",
     taskNotRecorded: "Not recorded",
     taskRateShort: "Output intervals; tok/s",
     taskTelemetryScope: "Latest observed turn (live while running): {task}. Covers up to 96 local/archived sessions modified in the last 7 days, excluding other devices and unlogged calls. First-token latency comes from the official log. Total tokens = input (including cache) + output. Peak/min are output rates between log records; average = output tokens / entire turn duration, including tool waits, not per-token decoding speed. Missing fields show —; partial scans show a token lower bound.",
@@ -1820,6 +1824,9 @@ function renderTaskDetail() {
   appendActiveTaskStat(stats,t(task.telemetry?.streamingDurationKind === "output-span" ? "taskOutputSpan" : "taskStreamingDuration"),
     formatTaskTiming(task.telemetry?.streamingDurationMs));
   setTaskSpeedLabel(appendActiveTaskStat(stats,t("taskServiceTier"),""), task.telemetry?.serviceTier);
+  const effort = task.telemetry?.reasoningEffort;
+  const effortLabel = appendActiveTaskStat(stats, t("taskReasoningEffort"), effort === "persistent" ? t("taskPersistent") : effort || "—");
+  appendPersistentBadge(effortLabel, effort);
   appendActiveTaskStat(stats,t("taskTotalTokens"),formatTaskTokens(task.telemetry?.totalTokens, task.telemetry?.partial));
   appendActiveTaskStat(stats,t("taskReasoningTokens"),formatTaskTokens(task.telemetry?.reasoningOutputTokens, task.telemetry?.partial));
   content.append(stats,createTaskModelRows(task));
@@ -3451,12 +3458,32 @@ function setTaskSpeedLabel(node, tier, price = false) {
   node.dataset.speed = tier;
   const ink = document.createElement("b"); ink.className = "speed-ink"; ink.textContent = text;
   const sparks = document.createElement("i"); sparks.className = "speed-particles"; sparks.setAttribute("aria-hidden", "true");
+  // Rebuilt queue rows join the running animation instead of restarting every refresh.
+  sparks.style.setProperty("--phase", `${-(document.timeline.currentTime || 0)}ms`);
   for (let i = 0; i < 6; i++) sparks.append(document.createElement("i"));
   ink.append(sparks); node.append(ink);
 }
 
-function appendTaskSpeed(node, task) {
-  const tier = task.telemetry?.serviceTier;
+function appendPersistentBadge(node, effort) {
+  if (effort !== "persistent") return;
+  const badge = document.createElement("b");
+  badge.className = "persistent-badge";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 14");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(svg.namespaceURI, "use");
+  use.setAttribute("href", "#icon-persistent");
+  svg.append(use);
+  badge.append(svg);
+  badge.title = t("taskPersistent");
+  badge.setAttribute("role", "img");
+  badge.setAttribute("aria-label", badge.title);
+  node.append(badge);
+}
+
+function appendTaskSpeed(node, telemetry) {
+  appendPersistentBadge(node, telemetry?.reasoningEffort);
+  const tier = telemetry?.serviceTier;
   if (tier !== "Fast" && tier !== "UltraFast") return;
   const label = document.createElement("b");
   label.className = "task-speed-label";
@@ -3796,7 +3823,7 @@ function renderActiveTaskPreview() {
     identity.append(project);
     const tier = document.createElement("span");
     tier.className = "queue-tier";
-    appendTaskSpeed(tier, task);
+    appendTaskSpeed(tier, task.telemetry);
 
     const model = document.createElement("span");
     model.className = "active-task-preview-model";
@@ -4024,7 +4051,7 @@ function createTaskTreeCard(task, running, handoff) {
   project.textContent = agent ? t("taskKindSubagent") + " · " + (task.id?.slice(-8) || "—") : task.projectName || t("activeTaskProjectFallback");
   project.title = task.projectName || "";
   const status = document.createElement("span"); status.textContent = t(running ? "activeTaskRunningStatus" : pendingTaskStatusKey(task));
-  heading.append(project, status); appendTaskSpeed(heading, task); item.append(heading);
+  heading.append(project, status); appendTaskSpeed(heading, task.telemetry); item.append(heading);
   if (!agent) appendTaskContext(item, task, !running);
   const stats = document.createElement("div"); stats.className = "active-task-item-stats";
   appendActiveTaskStat(stats, t("activeTaskTimeLabel"), formatTaskDuration(running ? getTaskElapsedSeconds(task) : task.elapsedSeconds),
@@ -4148,7 +4175,7 @@ function renderActiveTaskDetails() {
     const title = document.createElement("strong"); title.textContent = goal.projectName || t("taskKindGoal");
     const state = document.createElement("span");
     state.textContent = t(({ active:"taskGoalActive", complete:"taskGoalComplete", paused:"taskGoalPaused", blocked:"taskGoalBlocked" })[goal.goalStatus] || "taskGoalLimited");
-    heading.append(title, state); appendTaskSpeed(heading,{telemetry:{serviceTier:goal.serviceTier}});
+    heading.append(title, state); appendTaskSpeed(heading, goal);
     const usage = document.createElement("small");
     usage.textContent = t("goalUsage", { tokens:formatTokenCount(goal.goalTokensUsed), time:goal.goalTimeUsedSeconds == null ? "—" : formatTaskDuration(goal.goalTimeUsedSeconds) });
     heading.append(usage); section.append(finished || heading);
@@ -4192,6 +4219,7 @@ function renderTaskPerformance(task = latestPerformanceTask) {
   const rate = value => valid(value) ? new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US", { maximumFractionDigits: 1 }).format(value) : "—";
   const identity = latest ? `${latest.projectName || t("taskKindTask")}; ${latest.endedAt ? formatDate(latest.endedAt) : t("activeTaskRunningStatus")}` : t("latestTaskEmpty");
   elements.latestTaskIdentity.textContent = latest?.projectName || t("latestTaskEmpty");
+  appendPersistentBadge(elements.latestTaskIdentity, telemetry.reasoningEffort);
   elements.latestTaskIdentity.title = identity;
   const previous = !valid(telemetry.firstTokenMs) ? lastMeasuredFirstToken : null;
   const firstTokenMs = previous?.ms ?? telemetry.firstTokenMs;

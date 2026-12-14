@@ -78,6 +78,9 @@ class CostRecordProjector {
         const key = frame?.kind === 'object' && frame.phase === 'key';
         if (!key && frame?.phase !== 'value') { this.invalid = true; break; }
         const path = key ? [] : this.valuePath();
+        // A present but unsupported tier must clear a previous boost, even if
+        // the string is discarded by the alias filter below.
+        if (!key && TIER_PATHS.has(path.join('.'))) this.put(path, null);
         this.token = { string: true, key, path, tier: !key && TIER_PATHS.has(path.join('.')), capture: !key && STRINGS.has(path.join('.')), text: '', escape: false };
       } else if (c === '{' || c === '[') {
         if (this.finished) { this.invalid = true; break; }
@@ -95,6 +98,7 @@ class CostRecordProjector {
       else {
         if (!frame || frame.phase !== 'value') { this.invalid = true; break; }
         const path = this.valuePath();
+        if (TIER_PATHS.has(path.join('.'))) this.put(path, null);
         this.token = { string: false, key: false, path, capture: NUMERIC.test(path.join('.')), text: NUMERIC.test(path.join('.')) ? c : '' };
       }
     }

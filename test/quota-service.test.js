@@ -29,7 +29,7 @@ const emptyActiveTaskReader = {
 test("goal handoff follows the goal transition and a resumed interruption never becomes a pending task", async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tree-handoff-"));
   t.after(() => fs.rmSync(directory,{recursive:true,force:true}));
-  const goal = {goalId:"g",goalThreadId:"owner",goalStatus:"active",goalCreatedAtMs:80000,goalUpdatedAtMs:99000,serviceTier:"Fast"};
+  const goal = {goalId:"g",goalThreadId:"owner",goalStatus:"active",goalCreatedAtMs:80000,goalUpdatedAtMs:99000,serviceTier:"Fast",reasoningEffort:"persistent"};
   const step = {id:"step",threadId:"owner",startedAt:90,...goal};
   const free = {id:"free",rootTurnId:"free",threadId:"free-thread",startedAt:91};
   const terminal = (task,outcome) => ({...task,outcome,endedAt:102,completedAt:102000,explicitTerminal:true});
@@ -44,11 +44,14 @@ test("goal handoff follows the goal transition and a resumed interruption never 
   assert.equal(between.pendingTasks.length,0);
   assert.deepEqual(between.nestedSteps.map(task=>task.id),["step"]);
   assert.equal(between.latestTask.telemetry.serviceTier,"Fast");
+  assert.equal(between.latestTask.telemetry.reasoningEffort,"persistent");
   raw.tasks=[{...free,id:"next",continuationOf:"free",startedAt:104}];
   const resumed=await service.readActiveTasks(119000);
   assert.equal(resumed.pendingTasks.length,0);
   raw.goals=[{...goal,goalStatus:"complete",goalUpdatedAtMs:120000}];
-  assert.deepEqual((await service.readActiveTasks(121000)).pendingTasks.map(t=>t.id),["goal:g"]);
+  const handoff = (await service.readActiveTasks(121000)).pendingTasks;
+  assert.deepEqual(handoff.map(t=>t.id),["goal:g"]);
+  assert.equal(handoff[0].telemetry.reasoningEffort,"persistent");
   assert.equal((await service.readActiveTasks(122000)).pendingTasks.length,0);
 });
 

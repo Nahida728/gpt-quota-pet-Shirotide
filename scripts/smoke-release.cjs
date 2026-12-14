@@ -206,10 +206,14 @@ async function shutdown() {
       const running=activeTasks, pending=pendingTasks, savedGoals=taskGoals, savedSteps=nestedTaskSteps;
       const fixture={projectName:'Speed check',startedAt:Math.floor(Date.now()/1000)-4,elapsedSeconds:4,models:[],goalId:'goal'};
       taskGoals=[{goalId:'goal',goalStatus:'active',projectName:'Speed check',serviceTier:'Fast',goalTokensUsed:100}];
-      activeTasks=[{...fixture,id:'speed-fast',threadId:'owner',telemetry:{serviceTier:'Fast'},estimatedCostUsd:2}];
+      activeTasks=[{...fixture,id:'speed-fast',threadId:'owner',telemetry:{serviceTier:'Fast',reasoningEffort:'persistent'},estimatedCostUsd:2}];
       nestedTaskSteps=[{...fixture,id:'speed-ultra',threadId:'agent',parentThreadId:'owner',parentTurnId:'speed-fast',taskKind:'subagent',
         endedAt:fixture.startedAt+3,outcome:'completed',telemetry:{serviceTier:'UltraFast'},estimatedCostUsd:6}];pendingTasks=[];
       Workbench.navigate('tasks','all',{focus:false});elements.taskFilter.value='all';renderActiveTaskDetails();
+      const glyphs=elements.activeTaskList.querySelectorAll('.active-task-item .persistent-badge svg');
+      if(glyphs.length!==1 || !glyphs[0].closest('.is-running') || !glyphs[0].getBBox().width)throw Error('Persistent glyph missing or inherited by child');
+      renderTaskPerformance(activeTasks[0]);
+      if(!elements.latestTaskIdentity.querySelector('.persistent-badge') || elements.latestTaskServiceTier.textContent!=='Fast')throw Error('Missing persistent Fast combination');
       const checks=[...elements.activeTaskList.querySelectorAll('.active-task-item')].map(card=>{
         const badge=card.querySelector('.task-speed-label'),price=card.querySelector('[data-cost-speed]');
         const particle=badge.querySelector('.speed-particles i'),style=getComputedStyle(particle);
@@ -219,8 +223,11 @@ async function shutdown() {
         let accelerates=null;
         if(motion){
           const timing=motion.effect.getTiming(); motion.pause();
-          const xAt=fraction=>{motion.currentTime=timing.delay+timing.duration*fraction;return new DOMMatrix(getComputedStyle(particle).transform).m41;};
-          const early=xAt(.15),middle=xAt(.45),late=xAt(.75);
+          // Phase-locked labels may start several cycles in. Sample a nonnegative
+          // iteration during the moving part of the trail, before it fades at 68%.
+          const cycleStart=timing.delay+Math.ceil(-timing.delay/timing.duration)*timing.duration;
+          const xAt=fraction=>{motion.currentTime=cycleStart+timing.duration*fraction;return new DOMMatrix(getComputedStyle(particle).transform).m41;};
+          const early=xAt(.12),middle=xAt(.36),late=xAt(.60);
           accelerates=middle>early && late-middle>middle-early;
         }
         renderTaskPerformance({...fixture,telemetry:{serviceTier:badge.textContent}});
@@ -234,7 +241,8 @@ async function shutdown() {
       if(finishedCard.getBoundingClientRect().height>=elements.activeTaskList.querySelector('.is-running').getBoundingClientRect().height)throw Error('agent card size');
       finishedCard.querySelector('[data-dismiss-step]').click();renderActiveTaskDetails();
       if(elements.activeTaskList.querySelector('.task-agent-card'))throw Error('dismissed child returned on refresh');
-      renderTaskPerformance({...fixture,telemetry:{serviceTier:'Standard'}});
+      renderTaskPerformance({...fixture,telemetry:{serviceTier:'Standard',reasoningEffort:'xhigh'}});
+      if(elements.latestTaskIdentity.querySelector('.persistent-badge'))throw Error('Persistent glyph not cleared');
       if(!document.getElementById('taskPriceFactor').hidden)throw Error('standard multiplier still visible');
       activeTasks=running;pendingTasks=pending;taskGoals=savedGoals;nestedTaskSteps=savedSteps;renderActiveTaskDetails();return checks;})()`);
     assert.deepEqual(speedVisual.map(item=>item.label),['Fast','UltraFast']);
@@ -242,7 +250,7 @@ async function shutdown() {
     assert.deepEqual(speedVisual.map(item=>item.multiplier.match(/×[26]/)?.[0]),['×2','×6']);
     assert.equal(new Set(speedVisual.flatMap(item=>[item.ink,item.priceInk])).size,4);
     assert.ok(speedVisual.every(item=>item.goal && item.noHandoff && item.count===6 && item.chipDots===6 && item.spread>.8 && item.round && item.square &&
-      item.chipVisible && item.ink.includes('linear-gradient') && (item.reduced || item.accelerates) && item.particles===(item.reduced?'none':'tier-particle')));
+      item.chipVisible && item.ink.includes('linear-gradient') && (item.reduced || item.accelerates) && item.particles===(item.reduced?'none':'tier-particle')), JSON.stringify(speedVisual));
     assert.equal(await inRenderer('codexMonitor.enterPetMode()'),true);
     const petSqueeze = await inPet(`(async()=>{
       const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));

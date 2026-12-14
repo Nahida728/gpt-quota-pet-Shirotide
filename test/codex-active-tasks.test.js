@@ -222,7 +222,8 @@ test("bounded tails keep measured first-token latency without a start and projec
   const file = () => { const stat = fs.statSync(filePath); return { path: filePath, size: stat.size, mtimeMs: stat.mtimeMs }; };
   const reader = new CodexActiveTaskReader({ sessionsRoot: root });
   const settings = JSON.stringify({ type: "event_msg", payload: { type: "thread_settings_applied",
-    thread_settings: { service_tier: "priority", instructions: "private text" } } });
+    thread_settings: { service_tier: "priority", instructions: "private text",
+      collaboration_mode: { settings: { reasoning_effort: "presistent", instructions: "private text" } } } } });
   const startedAt = 1000;
   const terminal = JSON.stringify({ type: "event_msg", timestamp: "1970-01-01T00:26:40.830Z", payload: {
     type: "task_complete", turn_id: "slow", started_at: startedAt, duration_ms: 600830, time_to_first_token_ms: 305000
@@ -244,7 +245,40 @@ test("bounded tails keep measured first-token latency without a start and projec
   assert.doesNotMatch(next.lines.join("\n"), /private text/);
   const result = normalizeActiveTaskResult({ available: true, tasks: [running], terminalTasks: [finished] }, 1611000);
   assert.equal(result.latestTask.id, "next");
+  assert.equal(result.latestTask.telemetry.reasoningEffort, "persistent");
   assert.equal(result.lastMeasuredFirstToken.ms, 305000);
+  const change = (effort, thread_id = "owner") => JSON.stringify({ type: "event_msg", payload: {
+    type: "thread_settings_applied", thread_id, thread_settings: { reasoning_effort: effort } } });
+  fs.appendFileSync(filePath, [change("xhigh"), change("persistent", "child"), change("private text"), ""].join("\n"));
+  const updated = await reader.readCachedTaskWindow(file(), 4096, null);
+  const current = summarizeTaskWindow(updated.lines, 1612000, { threadId: "owner" }).task;
+  assert.equal(current.telemetry.reasoningEffort, "xhigh");
+  assert.equal(current.telemetry.serviceTier, "Fast");
+  assert.doesNotMatch(updated.lines.join("\n"), /private text/);
+  const context = JSON.stringify({ type: "turn_context", payload: { model: "gpt-6.3-astra", effort: "persistent" } });
+  const done = summarizeTaskWindow([...updated.lines, context, taskComplete("next", 1601, 1613)], 1614000).terminalTask;
+  assert.equal(done.telemetry.reasoningEffort, "persistent");
+});
+
+test("between-turn effort updates change the waiting goal but not its completed step", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "codex-effort-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const now = Date.now(), start = Math.floor(now / 1000) - 10;
+  const goal = { goalId: "goal", goalStatus: "active", goalCreatedAtMs: (start - 1) * 1000, goalUpdatedAtMs: now };
+  const reader = new CodexActiveTaskReader({ sessionsRoot: root, goalContextReader: () => new Map([["owner", goal]]) });
+  reader.readHistory = async () => null;
+  const lines = [
+    { type: "session_meta", payload: { id: "owner", cwd: "C:\\work\\demo" } },
+    JSON.parse(taskStarted("step", start)),
+    { type: "turn_context", payload: { model: "gpt-6.3-astra", effort: "persistent", service_tier: "fast" } },
+    JSON.parse(taskComplete("step", start, start + 5)),
+    { type: "event_msg", payload: { type: "thread_settings_applied", thread_id: "owner", thread_settings: { reasoning_effort: "max" } } }
+  ];
+  fs.writeFileSync(path.join(root, "rollout-goal.jsonl"), lines.map(line => JSON.stringify(line)).join("\n") + "\n");
+  const result = await reader.read(now);
+  assert.equal(result.terminalTasks[0].telemetry.reasoningEffort, "persistent");
+  assert.equal(result.goals[0].reasoningEffort, "max");
+  assert.equal(result.goals[0].serviceTier, "Fast");
 });
 
 test("identifies an explicit in-progress task and prices only that task", () => {

@@ -347,7 +347,9 @@ function canonicalModelName(value) {
 }
 
 function isThirdPartyModel(value) {
-  return THIRD_PARTY_MODEL_RULES.some(([pattern]) => pattern.test(normalizeModelName(value)));
+  const model = normalizeModelName(value);
+  if (model.includes("minimax") && /^minimax-m4(?:-highspeed)?$/.test(catalogModelName(model))) return true;
+  return THIRD_PARTY_MODEL_RULES.some(([pattern]) => pattern.test(model));
 }
 
 function getModelPricing(value) {
@@ -397,6 +399,13 @@ function normalizeUsage(value, cachedInputIsExclusive = false) {
 }
 
 function calculateUsageCost(model, value, serviceTier = null) {
+  const quote = usageQuote(model, value, serviceTier);
+  return quote?.cost == null ? null : quote;
+}
+
+// Keep every weighted input class even when its rate is unpublished. Otherwise
+// a second, priced call can make an incomplete subtotal look fully priced.
+function usageQuote(model, value, serviceTier) {
   const pricing = getModelPricing(model);
   if (!pricing) return null;
   const usage = normalizeUsage(
@@ -407,7 +416,6 @@ function calculateUsageCost(model, value, serviceTier = null) {
   const multiplier = serviceTier === "UltraFast" ? 6 : serviceTier === "Fast" ? 2 : 1;
   for (const key of UNIT_KEYS) units[key] *= multiplier;
   const cost = priceUnits(pricing, units);
-  if (cost === null) return null;
   return {
     cost,
     isLongContext,
@@ -519,13 +527,14 @@ function addUsageToModels(models, modelName, usage, serviceTier) {
     usage.reasoningOutputTokens
   );
   entry.requestCount = safeAdd(entry.requestCount, 1);
-  const cost = calculateUsageCost(modelName, usage, serviceTier);
+  const cost = usageQuote(modelName, usage, serviceTier);
   if (cost) {
-    entry.estimatedCostUsd += cost.cost;
+    if (cost.cost === null) entry.pricingPending = true;
+    else entry.estimatedCostUsd += cost.cost;
     if (entry.pricingUnits) for (const key of UNIT_KEYS) entry.pricingUnits[key] += cost.pricingUnits[key];
     entry.pricingShape = cost.pricingShape;
     if (cost.isLongContext) entry.longContextRequests += 1;
-  } else if (entry.priced) entry.pricingPending = true;
+  }
   models.set(modelName, entry);
 }
 
@@ -545,9 +554,9 @@ function removeMirrorContribution(accumulator, contribution) {
     for (const [key, count] of Object.entries(usage)) target[key] = Math.max(0, (target[key] || 0) - count);
     target.requestCount = Math.max(0, target.requestCount - 1);
     if (model !== "unknown") {
-      const cost = calculateUsageCost(model, usage, contribution.serviceTier);
+      const cost = usageQuote(model, usage, contribution.serviceTier);
       if (cost) {
-        target.estimatedCostUsd = Math.max(0, (target.estimatedCostUsd || 0) - cost.cost);
+        target.estimatedCostUsd = Math.max(0, (target.estimatedCostUsd || 0) - (cost.cost ?? 0));
         if (target.pricingUnits) for (const key of UNIT_KEYS) {
           target.pricingUnits[key] = Math.max(0, target.pricingUnits[key] - cost.pricingUnits[key]);
         }
@@ -564,12 +573,12 @@ function removeMirrorContribution(accumulator, contribution) {
 // A mirrored usage record can be the only copy carrying the actual service tier.
 function applyMirrorTier(accumulator, kept, tier) {
   if (!kept || kept.explicitTier || !tier || kept.model === "unknown") return;
-  const before = calculateUsageCost(kept.model, kept.usage, kept.serviceTier);
-  const after = calculateUsageCost(kept.model, kept.usage, tier);
+  const before = usageQuote(kept.model, kept.usage, kept.serviceTier);
+  const after = usageQuote(kept.model, kept.usage, tier);
   if (!before || !after) return;
   for (const target of [accumulator.models.get(kept.model), accumulator.dailyUsage.get(kept.day)?.models.get(kept.model)]) {
     if (!target) continue;
-    target.estimatedCostUsd += after.cost - before.cost;
+    if (after.cost !== null && before.cost !== null) target.estimatedCostUsd += after.cost - before.cost;
     if (target.pricingUnits) for (const key of UNIT_KEYS) target.pricingUnits[key] += after.pricingUnits[key] - before.pricingUnits[key];
   }
   kept.serviceTier = tier;
@@ -589,7 +598,7 @@ function consumeRolloutLine(accumulator, line) {
         accumulator.startTier = normalizeServiceTier(record.payload.service_tier ?? record.payload.serviceTier);
         accumulator.turnTier = accumulator.startTier;
       } else if (record?.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
-        accumulator.appliedTier = readServiceTier(record);
+        accumulator.appliedTier = readServiceTier(record, accumulator.appliedTier);
       }
     } catch {
       accumulator.invalidLines += 1;
@@ -646,6 +655,7 @@ function finalizeModels(models) {
       : 0;
     return {
       ...entry,
+      priced: Boolean(pricing) && !entry.pricingPending,
       estimatedCostUsd: pricing && !entry.pricingPending ? Number((entry.estimatedCostUsd || 0).toFixed(6)) : null,
       cacheHitRate: Number(cacheHitRate.toFixed(2)),
       pricing: publicPricing(pricing)

@@ -401,16 +401,18 @@ class QuotaService {
           for (const goal of goals) {
             const old = this.goalStates.get(goal.goalId);
             goal.serviceTier ??= old?.serviceTier || null;
+            goal.reasoningEffort ??= old?.reasoningEffort || null;
             goal.projectName ??= old?.projectName || null;
             if (result.latestTask?.isGoalSummary && result.latestTask.goalId === goal.goalId) {
               result.latestTask.telemetry.serviceTier ??= goal.serviceTier;
+              result.latestTask.telemetry.reasoningEffort ??= goal.reasoningEffort;
               result.latestTask.projectName ??= goal.projectName;
             }
             if (old?.goalStatus === "active" && goal.goalStatus === "complete" && goal.goalUpdatedAtMs >= old.goalUpdatedAtMs) {
               const endedAt = Math.floor(goal.goalUpdatedAtMs / 1000);
               goalHandoffs.push({ ...goal, id: "goal:" + goal.goalId, isGoalSummary: true, startedAt: Math.floor((goal.goalCreatedAtMs || goal.goalUpdatedAtMs) / 1000),
                 endedAt, completedAt: goal.goalUpdatedAtMs, outcome: "completed", elapsedSeconds: goal.goalTimeUsedSeconds,
-                estimatedCostUsd: null, telemetry: { serviceTier: goal.serviceTier || old.serviceTier }, models: [] });
+                estimatedCostUsd: null, telemetry: { serviceTier: goal.serviceTier, reasoningEffort: goal.reasoningEffort }, models: [] });
             }
             this.goalStates.set(goal.goalId, goal);
           }

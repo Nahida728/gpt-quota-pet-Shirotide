@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## 2.1.1 — 2026-12-14
+
+### 中文
+
+- 新增 GPT-6.3 Astra、MiniMax M4 和 M4 Highspeed 的 API 等价计价。Astra 按单次请求计算长上下文费用，M4 两个版本独立计价。
+- 任务队列、最近任务和任务详情用对称的深紫色 ∞ 标记持续推理。推理强度与速度挡位独立显示，切换强度不会清掉已记录的挡位。
+- 优化 Fast 和 UltraFast 的粒子拖尾，刷新任务时保持动画连贯。
+- 修复同一模型混合普通调用与未公布单价的缓存写入时，部分费用被误报为完整总价的问题。保留 Token 计数并标明费用待定。
+
+### English
+
+- Added API-equivalent pricing for GPT-6.3 Astra, MiniMax M4 and M4 Highspeed. Astra uses per-request context tiers, while the two M4 variants have separate rates.
+- A symmetric purple ∞ marks persistent reasoning in the queue, latest task and task details. Changing reasoning effort no longer clears a recorded speed tier.
+- Fast and UltraFast particle trails now keep their motion across task refreshes.
+- When a model mixes ordinary calls with cache writes that lack a published rate, its cost stays pending instead of showing a partial sum as the total. Token counts are preserved.
+
 ## 2.1.0 — 2026-12-01
 
 ### 中文

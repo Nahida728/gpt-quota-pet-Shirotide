@@ -1,61 +1,50 @@
 const i18n = {
   zh: {
-    petTitle: "GPT 小宠物",
-    enterPet: "收为小宠物",
+    petTitle: "桌面宠物",
+    enterPet: "切换到桌宠",
     petHelp: "收起工作台，在桌面陪伴你。拖动可贴边，点按依次显示五小时与一周额度、碎碎念、关闭气泡；右键菜单或托盘可回到工作台。",
-    petSize: "形象可见高度",
-    petOnTop: "宠物保持置顶",
+    petSize: "宠物高度",
+    petOnTop: "置顶",
     petBubbles: "气泡与完成提示",
     petSound: "小黄鸭捏捏音效",
-    petFailed: "宠物暂未准备好，请重试。工作台仍可正常使用。",
+    petFailed: "桌宠启动失败，请重试",
     allowBackgroundUpscale: "允许放大小图",
     backgroundActual: "原始像素大小",
     backgroundScaleHint: "默认保留完整图片且不放大小图。勾选允许放大后，铺满或缩放才会超过原始像素。",
-    pricingScope: "统计范围与计价说明",
+    pricingScope: "计价规则",
     brandName: "GPT-白汐",
-    ledgerOfficial: "官方口径",
-    ledgerCombined: "总量口径",
+    ledgerOfficial: "Codex 账号",
+    ledgerCombined: "综合用量",
     ledgerOfficialBasis: "账号累计 Token × 本机原生模型均价",
-    ledgerCombinedBasis: "左侧同一 Codex 基数 + 已归属第三方用量",
+    ledgerCombinedBasis: "Codex 账号用量加去重后的第三方用量",
     ledgerBaseTokens: "Codex Token",
     ledgerBaseCost: "Codex 金额",
     ledgerAddonTokens: "第三方 Token",
     ledgerAddonCost: "第三方金额",
-    manualFreeText: "可自由输入，也可从建议中选择",
-    manualNoSuggestions: "无匹配建议，仍可使用输入的名称",
     ledgerTokens: "Token",
-    ledgerInferredCost: "推断金额",
-    ledgerTotalCost: "总金额",
-    ledgerRate: "推断均价",
-    ledgerDailyCost: "日均金额",
+    ledgerInferredCost: "预估费用",
+    ledgerTotalCost: "总费用",
+    ledgerRate: "平均单价",
+    ledgerDailyCost: "日均费用",
     ledgerDailyTokens: "日均 Token",
     ledgerInput: "输入（含缓存）",
     ledgerRateValue: "{value} / 百万",
     ledgerCodexPart: "Codex",
-    ledgerManualPart: "第三方",
+    ledgerRelayPart: "第三方",
     ledgerAccount: "账号",
     ledgerAccountCached: "缓存快照",
     ledgerNoRate: "缺少均价",
     ledgerPartial: "含未计价",
     ledgerComplete: "已计价",
-    ledgerManualEntries: "{count} 条手动",
     ledgerThirdPartyModels: "{count} 个第三方模型",
-    manualLocalUsage: "本地统计",
-    manualMixedUsage: "本地＋手动",
-    manualIncrementPart: "增量更新手动部分",
-    manualReplacePart: "直接修改手动部分",
-    manualCurrentPart: "当前手动部分：{tokens} Token · {cost}",
-    manualAfterPart: "更新后手动部分：{tokens} Token · {cost}",
-    manualObservedCurrent: "本地已有：{tokens} Token · {cost}；本次录入为额外手动用量",
-    manualDeletePartConfirm: "删除该模型的手动用量？自动统计会保留。",
-    usageLedgerTab: "两种口径",
+    usageLedgerTab: "用量总览",
     overviewTrendRange: "近 30 天",
     overviewQuotas: "剩余额度",
     queueProject: "项目",
     queueTier: "挡位",
-    lastManualReset: "手动使用重置",
+    lastManualReset: "最近用卡",
     manualResetEmpty: "暂无记录",
-    manualResetObserved: "最近一次确认用卡的首次观测时间：{time}",
+    manualResetObserved: "确认用卡：{time}",
     historyCostRate: "每秒费用",
     historyPerTask: "单任务指标",
     historyCostRateHint: "有完整计价记录且耗时已知的历史任务：API 等价费用之和 ÷ 这些任务的总秒数。",
@@ -72,107 +61,81 @@ const i18n = {
     paceExhausted: "额度耗尽",
     pacePending: "待判定",
     paceCollecting: "等待有效采样",
-    paceOffline: "离线 · 等待刷新",
+    paceOffline: "离线",
     paceRefresh: "等待最新额度",
     paceAlreadyEmpty: "已提前归零",
     paceBeyondReset: "重置前不会耗尽",
-    paceRecent: "近 {hours} 小时 · {rate}%/小时",
-    paceCycle: "本周 {hours} 小时 · {rate}%/小时",
+    paceRecent: "近 {hours} 小时平均 {rate}%/小时",
+    paceCycle: "本周 {hours} 小时平均 {rate}%/小时",
     paceRecentHint: "同一官方周额度窗口内，已用比例在 {hours} 小时内增加了 {delta} 个百分点。按此速度估算，官方重置时间为 {reset}。",
     paceCycleHint: "本周已用 {delta}% 额度，窗口已过去 {hours} 小时。近期采样尚不足以测速，按本周平均速度估算。官方重置时间为 {reset}。",
     overviewHighest: "单任务最高",
     pricedCostShare: "占已计价金额的 {share}",
     compositionBasis: "已计价占比",
     overviewAccounting: "累计用量与费用",
-    overviewBasis: "统计口径",
-    overviewOfficial: "官方口径",
-    overviewCombined: "总量口径",
-    overviewTaskRecords: "任务历史统计",
+    overviewBasis: "来源",
+    overviewOfficial: "Codex",
+    overviewCombined: "综合",
+    overviewTaskRecords: "任务统计",
     overviewResetTarget: "目标 {time}",
     quotaResetShort: "{time} 恢复",
-    manualTitle: "第三方用量",
-    manualAdd: "添加用量",
-    manualAddProvider: "添加供应商",
-    manualAddModel: "添加模型",
-    manualUpdateMethod: "更新方式",
-    manualReplace: "直接修改",
-    manualIncrement: "增量更新",
-    manualProviderModels: "{count} 个模型",
-    manualGroupCount: "{providers} 家供应商 · {models} 个模型",
-    manualCurrent: "当前：{tokens} Token · {cost}",
-    manualAfter: "更新后：{tokens} Token · {cost}",
-    manualDelta: "本次新增：{tokens} Token · {cost}",
-    manualDuplicate: "该供应商已有此模型，请选择直接修改或增量更新",
-    manualConflict: "记录已更新，请重新打开后修改",
-    manualInvalid: "请检查供应商、模型、用量和单价",
-    manualLimit: "记录已满，可直接修改已有模型",
-    manualEdit: "编辑用量",
-    manualEmpty: "暂无手动记录",
-    manualProvider: "供应商",
-    manualMode: "数据方式",
-    manualModeExact: "精确数据",
-    manualModeEstimate: "按通用比例",
-    manualTotalTokens: "总 Token",
-    manualInputShare: "输入占比",
-    manualHitRate: "命中率",
-    manualInputPrice: "输入 $/百万",
-    manualWrite: "其中缓存写入",
-    manualWritePrice: "缓存写入 $/百万",
-    manualCachedPrice: "缓存 $/百万",
-    manualOutputPrice: "输出 $/百万",
-    manualRequests: "调用次数",
-    manualCachedBlank: "留空按命中率",
-    manualAmount: "金额",
-    manualActions: "操作",
-    manualDefaults: "通用比例",
-    manualUseMeasured: "使用 Codex 实测比例",
-    manualSave: "保存",
-    manualDelete: "删除",
-    manualDeleteConfirm: "删除该模型的全部用量？",
-    manualRequired: "请填写供应商、模型和大于 0 的用量",
-    manualSaveFailed: "保存失败，原记录未改动",
-    manualPreview: "输入 {input} · 缓存 {cached} · 输出 {output} · {cost}",
-    manualUnpriced: "未填单价",
-    manualEstimated: "估算",
-    manualCacheAssumed: "缓存按输入价",
-    manualCatalogFilled: "已按价目表填入",
-    taskScope: "任务统计与性能口径",
+    providerTitle: "供应商记录",
+    providerCount: "{providers} 家供应商，{models} 个型号",
+    providerEmpty: "暂无中转用量",
+    providerCalls: "调用次数",
+    providerAmount: "官方折算",
+    rateHistory: "历史计价",
+    rateCurrent: "现行标准价",
+    rateStandard: "标准价期间",
+    rateBand: "{start} 至 {end}",
+    rateBefore: "{end} 之前",
+    rateSince: "{start} 起",
+    rateOffPeak: "低峰时段",
+    rateBase: "常规价格",
+    ratePeak: "高峰时段",
+    rateTime: "调用时的官方价格",
+    taskScope: "统计说明",
     navOverview: "总览",
     navUsage: "用量与费用",
     navTasks: "任务中心",
     navQuota: "额度与重置",
-    navUpdates: "客户端更新",
+    navUpdates: "更新",
     mainNavigation: "主导航",
     pageSections: "页面分区",
     backOverview: "返回总览",
     overviewSubtitle: "额度、用量与正在进行的工作",
     pageSubtitle: "本机记录与已验证的服务数据",
     overviewTrend: "用量趋势",
-    overviewTrendHint: "近 30 天 · 本机输入（含缓存）加输出",
+    overviewTrendHint: "近 30 天本机用量",
     overviewModelCosts: "模型费用构成",
     overviewOtherModels: "其他 {count} 个模型",
-    overviewCostHint: "按已观测模型权重分摊上方 Codex 推断基数，再合并手动同名模型；分摊估计不改变总金额，本机模型计价另见费用页。",
+    overviewCostHint: "按本机模型用量分摊 Codex 费用，再加去重后的第三方费用。",
     viewAll: "查看全部",
     usageTrendTab: "用量趋势",
     usageCostTab: "模型费用",
-    usagePricingTab: "模型价目表",
+    usagePricingTab: "模型价格",
     taskStatistics: "累计统计",
     appearanceAndGeneral: "常规与外观",
+    themeTitle: "界面配色",
+    theme_arctic: "极地绽放",
+    theme_mist: "静谧薄雾",
+    theme_coral: "珊瑚丝绒",
+    theme_ocean: "深海潮汐",
+    theme_mint: "薄荷微风",
+    theme_aurora: "极光交织",
     sourcesTitle: "实例与数据",
-    sourcesHint: "目录可读只表示能读取本机日志，不代表远程账户在线；无法归属实例的旧记录仍计入总量。",
-    sourcesUnavailable: "暂时无法读取实例目录，请稍后重试。",
-    sourcesEmpty: "未发现可用的本机实例目录。",
-    sourceReadable: "可读会话目录：{count} 类",
-    sourceNoSessions: "目录已发现，尚无可读会话",
+    sourcesUnavailable: "实例目录读取失败",
+    sourcesEmpty: "未发现本机实例",
+    sourceReadable: "{count} 个会话目录",
+    sourceNoSessions: "无可读会话",
     sourceCount: "已发现 {count} 个实例",
-    refreshSources: "重新检测实例",
-    sourceScanSummary: "累计索引 {count} 份会话文件；{state}。实例列表仅表示目录发现，不代表逐实例索引已完整。",
+    refreshSources: "重新检测",
+    sourceScanSummary: "已索引 {count} 份会话，{state}",
     connectionStatusTitleKey: "连接诊断",
-    diagnosticsHint: "点击连接指示灯或下方按钮查看诊断。只有成功取得远程额度才显示在线；本机任务和历史统计可以离线使用。",
     aboutTitle: "关于",
-    aboutDescription: "白龙桌宠与 Codex 额度工作台，汇总任务、多供应商用量和 API 等价费用。",
+    aboutDescription: "Codex 额度、任务与多供应商用量",
     localDataHint: "本地处理，不读取或保存对话正文。",
-    workspaceFooter: "本机记录 · API 等价金额（USD）",
+    workspaceFooter: "本机估算费用（美元）",
     alwaysOnTopSetting: "始终置顶",
     alwaysOnTopHint: "让工作台保持在其他普通窗口上方",
     closeBehaviorTitle: "关闭窗口时",
@@ -197,8 +160,83 @@ const i18n = {
     cropCurrentWindow: "当前窗口",
     cropOriginal: "原图比例",
     useWholeBackground: "使用完整图片",
-    pricingExplain: "单位为美元 / 百万 Token，采用标准文本 API 价格。输入已包含缓存，缓存读取不重复计入 Token。Fast 调用按基础估价的 2 倍计费，UltraFast 按 6 倍。下表显示基础价；逐次请求的长上下文分档和长 TTL 缓存写入以模型费用明细为准。未公开的价格显示 —，不能当作免费。",
-    pricingSummary: "核价日期：{date} · {count} 个模型",
+    pricingExplain: "单价为每百万文本 Token 的美元价格。所有供应商按调用时的原厂价格折算，分档按单次输入（含缓存）计算。缓存写入时长未知时按短期计价。不含地区、中转、工具和存储附加费。",
+    pricingSummary: "{count} 个型号，目录更新于 {date}",
+    localEstimate: "本机 API 等价费用",
+    allVendors: "全部厂商",
+    priceFilter: "费率筛选",
+    allPrices: "全部费率",
+    priceListed: "已有官方价",
+    pricePending: "待定价",
+    priceShortOnly: "仅限单次输入不超过 {limit} Token",
+    priceTierValues: "输入 > {limit}：输入 {input}，输出 {output}",
+    priceHasCache: "有缓存读取价",
+    priceHasWrites: "有长效写入价",
+    priceTiered: "长上下文分档",
+    priceIncomplete: "缺部分缓存价",
+    expandAll: "全部展开",
+    collapseAll: "全部折叠",
+    catalogCount: "{vendors} 家厂商，{count} 个模型，{priced} 个已有官方价",
+    catalogPriced: "{count} 个已有官方价",
+    priceUnit: "美元 / 百万 Token",
+    priceInput: "输入",
+    priceRead: "缓存读取",
+    priceShort: "缓存写入",
+    priceLong: "长效写入",
+    priceTier: "输入 {limit} 时，输入 ×{input}，输出 ×{output}",
+    priceVerify: "查看",
+    pricePrev: "上一页型号",
+    priceNext: "下一页型号",
+    antStampOdd: "公司的睾丸数量为奇数！",
+    antStampWarrior: "孤睾战士达里奥！",
+    antStampCult: "邪教组织！",
+    writeTtl: "缓存写入有效期：短期 / 长效 = {ttl}",
+    clearFilters: "清除筛选",
+    noModelMatches: "没有符合条件的模型",
+    searchSource: "搜索模型、厂商或供应商",
+    sourceColumn: "用量来源",
+    allSources: "全部来源",
+    sourceCustom: "其他中转",
+    sourceUnconfirmed: "早期用量待核实",
+    sourceAllocated: "估算分摊",
+    sourceOpenAI: "OpenAI 通道",
+    sourceSubscription: "ChatGPT 官订",
+    sourceApi: "OpenAI API",
+    sourceLocal: "本地模型",
+    sourceUnknown: "来源未确认",
+    sourceCalibrated: "账号校准",
+    sourceEstimated: "估算",
+    subscriptionUnverified: "订阅未确认",
+    reasoningSubset: "其中思考",
+    modelResults: "{count} 个模型",
+    viewSourceDetails: "查看各模型来源",
+    allTaskKinds: "全部类型",
+    taskWaitingEmpty: "目前没有待处理任务",
+    taskRunningEmpty: "目前没有进行中的任务",
+    taskManagedOutcome: "目标步骤结束",
+    taskOutcomeTitle: "历史任务结果",
+    taskDurationCoverage: "已记录有效时长",
+    taskHistoryCost: "累计 API 等价费用",
+    taskAverageSpeedCost: "每秒费用",
+    taskIncompleteOutcomes: "未分类",
+    sourceFiles: "已发现会话",
+    sourceCompressed: "其中压缩归档",
+    sourcePending: "待完成索引",
+    sourceRetained: "保留的旧记录",
+    sourceUsageTitle: "本机日志来源",
+    sourceUnattributed: "未关联模型",
+    diagnosticRemote: "远程额度",
+    diagnosticLatest: "上次额度检查",
+    diagnosticHistory: "任务历史",
+    diagnosticLocal: "本机会话",
+    diagnosticOnline: "在线",
+    diagnosticOffline: "离线",
+    diagnosticAccount: "账号用量",
+    diagnosticLimited: "部分数据",
+    diagnosticOK: "已读取",
+    sourceScope: "本机日志中的已识别模型。输入含缓存，输出含思考。",
+    statScopeModelCost: "统计本机已索引的普通、压缩和归档会话。供应商记录只含中转日志，未确认供应商的用量归入“其他中转”。输入含缓存，输出含思考，命中率为缓存读取量除以总输入量。按调用当时的原厂价格、上下文和速度挡位计费，日期按 UTC 划分。缺少计价依据的调用和其他设备不计入金额。分摊按 Token 比例估算，官订需有认证记录。{localState}。",
+    statScopeTaskOutcomes: "各结果占比以本机已记录的 {total} 个历史任务为分母，不含当前未结束任务。没有明确分类的旧记录单列；缺失、损坏和不可读日志无法补算。{truncated}",
     pricingSearch: "搜索模型或厂商",
     pricingModel: "模型",
     modelPricingVendorLabel: "厂商",
@@ -207,7 +245,6 @@ const i18n = {
     pricingUnavailable: "价目表暂不可用",
     taskSearch: "搜索项目或模型",
     taskDetails: "任务详情",
-    taskOutcomes: "按对话轮次统计 · 已完成 {completed} · 手动中断 {manual} · 异常中断 {abnormal} · 目标步骤结束 {managed}",
     noMatchingTasks: "没有符合当前筛选条件的任务。",
     backgroundInvalidDimensions: "图片无法读取，或超过 16000 像素边长 / 4000 万像素限制。",
     backgroundSaving: "正在保存图片…",
@@ -228,27 +265,34 @@ const i18n = {
     noticeInstalled: "Codex 更新成功",
     noticeCreditCount: "新增 {count} 张",
     noticeTarget: "目标时间 {time}",
-    monitorUpdateAvailable: "发现 v{version}。选择下载后，将在任务空闲时重启安装。",
+    monitorUpdateAvailable: "有新版本 v{version}",
     monitorUpdateDownload: "下载更新",
-    monitorDownloadFailed: "v{version} 下载失败，可点击重试",
+    monitorDownloadFailed: "v{version} 下载失败",
+    monitorUpdateCurrent: "已是最新版本 v{version}",
+    releaseChanges: "更新内容",
+    releaseLater: "稍后更新",
+    releaseBackground: "后台下载",
+    releaseRetry: "重新下载",
+    releaseLoading: "正在读取 GitHub 公告",
+    releaseEmpty: "暂无更新说明",
     noticeProbabilityWindow: "{hours} 小时 {from}% → {to}%",
     accountNoPhoto: "未取得账号头像，显示邮箱首字母",
-    monitorUpdateTitle: "监测台更新",
-    monitorUpdateHint: "自动检查新版。选择下载后，白汐会在任务空闲时重启安装。",
+    monitorUpdateTitle: "白汐更新",
+    monitorUpdateHint: "下载完成后，白汐将在任务空闲时重启安装。",
     monitorUpdateCheck: "检查更新",
     monitorUpdateInstall: "重启并更新",
-    monitorUpdateIdle: "当前版本 {version}",
+    monitorUpdateIdle: "当前版本 v{version}",
     monitorUpdateChecking: "正在检查 GitHub",
     monitorUpdateDownloading: "下载 v{version}，{percent}%",
-    monitorUpdateReady: "v{version} 已就绪，等待任务空闲",
+    monitorUpdateReady: "v{version} 已下载，任务空闲时自动安装",
     monitorUpdateError: "更新暂不可用，稍后自动重试",
     monitorUpdateDevelopment: "开发模式不安装更新",
     goalUsage: "目标累计 {tokens} Tokens，耗时 {time}",
     taskModelUsage: "输入 {input}（含缓存 {cached}），输出 {output}",
-    fullCostScan: "全量扫描全部会话",
-    costScanRunning: "正在重扫；剩余 {pending}/{total} 份",
-    costScanRecorded: "已保留 {count} 份待核对记录，原日志可读后重新统计",
-    costScanIdle: "已扫描 {count} 份，包含归档",
+    fullCostScan: "重新扫描",
+    costScanRunning: "还剩 {pending}/{total} 份会话",
+    costScanRecorded: "{count} 份记录待核对",
+    costScanIdle: "已索引 {count} 份会话",
     costScanFailed: "扫描暂不可用，可稍后重试",
     modelCostPricingPending: "计价依据待补全",
     latestTaskTitle: "最近任务",
@@ -266,11 +310,16 @@ const i18n = {
     taskLastStream: "上次流式时长",
     taskLastOutputSpan: "上次输出区间",
     taskPreviousStreamHint: "上次有记录的任务：{project}（{time}）。",
-    taskReasoningTokens: "思考 Tokens",
-    taskReasoningIncluded: "其中思考 {tokens} Tokens，已计入输出和平均 TPS",
-    taskTierEvidence: "按调用记录或已应用的回合设置估算。Fast 按标准价的 2 倍，UltraFast 按 6 倍。",
+    taskReasoningTokens: "思考 Token",
+    taskReasoningIncluded: "含 {tokens} 个思考 Token，不计入 TPS",
+    taskTextDuration: "正文输出时长",
+    taskLastTextDuration: "上次正文时长",
+    taskTextEvidence: "只累加有计时和 Token 记录的正文片段。",
+    taskSpeedEvidence: "{count} 段正文，共 {tokens} Token，用时 {duration}。不含思考、工具和等待。",
+    taskSpeedMissing: "没有完整计时的正文片段",
+    taskTierEvidence: "按调用时的模型、速度挡位及当期官方价格折算。",
     taskNoFilterMatch: "没有符合筛选条件的任务",
-    taskTotalTokens: "总 Tokens",
+    taskTotalTokens: "总 Token",
     taskPeakRate: "峰值 tok/s",
     taskMinRate: "最低 tok/s",
     taskAverageRate: "平均 tok/s",
@@ -280,8 +329,8 @@ const i18n = {
     taskReasoningEffort: "推理强度",
     taskPersistent: "持续推理",
     taskNotRecorded: "未记录",
-    taskRateShort: "区间输出；tok/s",
-    taskTelemetryScope: "最近观测回合（运行时同步）：{task}。范围为本机最近 7 天、最多 96 份普通/归档会话，不含其他设备或未写入日志的调用。首字响应读取官方日志耗时；总 Tokens 为回合输入（含缓存）加输出。峰值/最低为相邻日志间的输出速率，平均为输出 Tokens / 整个回合耗时，含工具等待，不是逐 Token 解码速度。缓存命中率为已观测调用的缓存输入 / 输入 Tokens，多模型按输入量加权，不含输出。缺失字段显示 —；不完整扫描只显示 Tokens 下限。",
+    taskRateShort: "正文 TPS",
+    taskTelemetryScope: "最近任务：{task}。近 7 天内最多读取 96 份本机与归档会话，不含其他设备或未记录的调用。总量为输入（含缓存）加输出（含思考）。平均 TPS 为已计时正文 Token 除以各段输出总时长，峰值和最低值按段计算。排除思考、工具调用、等待和已知断联。命中率为缓存读取量除以输入量。扫描未完成时仅显示下限。",
     quotaPausedShort: "官方暂停",
     quotaUncapped: "不限",
     quotaProFiveHour: "Pro 权益无 5 小时限制",
@@ -296,12 +345,12 @@ const i18n = {
     checkpointTitle: "公开重置公告",
     checkpointLocal: "本机账户观测",
     checkpointLatest: "{time}",
-    checkpointMethod: "社区历史中最近 {days} 天的 {count} 段全局重置间隔；中位数 {median} 天，按指数分布半衰期估算未来 24/48 小时概率。排除重置卡发放、预告及未确认记录。这是全局公告趋势，不代表你的账户必定重置，也不随等待时间增加。",
+    checkpointMethod: "近 {days} 天有 {count} 段全局重置间隔，中位数 {median} 天。按指数分布估算未来 24、48 小时概率，不含发卡、预告和未确认记录。",
     checkpointFreshness: "来源：{source}；源检查 {time}；本机读取 {fetched}",
     checkpointWarning: "源检查超过 24 小时或不可用，隐藏概率；可能有新重置未收录。",
-    checkpointAccountHint: "公告可在恢复联网后补看；只有本机额度证据才能确认账户实际重置。",
+    checkpointAccountHint: "全局公告与账号额度分开统计。",
     checkpointSourceLink: "查看来源 ↗",
-    checkpointSourceMethod: "实验性历史模型使用最近 {count} 个完整重置间隔，未证明优于所有基准。排除重置卡发放、预告与未确认记录；全局趋势不保证本账户重置。",
+    checkpointSourceMethod: "基于最近 {count} 次已确认的全局重置间隔估算，不含发卡和预告。",
     checkpointPromise: "Tibo 已承诺重置",
     checkpointSoon: "即将重置",
     checkpointAwaiting: "等待重置确认",
@@ -309,8 +358,8 @@ const i18n = {
     checkpointNoPromise: "暂无有效承诺",
     checkpointNoTime: "时间未定",
     checkpointSignalLabel: "承诺信号概率",
-    checkpointSignalHint: "概率由检查站根据 Tibo 的承诺给出，优先于历史模型。倒计时对应公告目标时间，不保证准时，也不代表已重置。",
-    checkpointIdleHint: "等待明确的重置承诺。历史模型的 24/48 小时概率显示在下方；常见重置时段不会用作倒计时。",
+    checkpointSignalHint: "按公告时间倒计时，重置结果待确认。",
+    checkpointIdleHint: "暂无重置预告",
     checkpointTarget: "公告目标：{time}",
     checkpointWindow: "公告窗口：{start} 至 {end}",
     checkpointPromiseSource: "查看承诺原文 ↗",
@@ -362,15 +411,15 @@ const i18n = {
     openConnectionStatus: "查看当前连接状态",
     connectionDisconnectedLabel: "连接断开",
     connectionDisconnectedTitle: "连接断开",
-    connectionDisconnectedIntro: "无法连接到 OpenAI 服务器与 Codex 客户端，请排查以下问题：",
-    connectionIssueClient: "Codex 客户端未安装、未启动、已崩溃，或正在更新、重启，本地 app-server 无法工作。",
-    connectionIssueAccount: "Codex 未登录、登录已过期、账户授权异常，或当前 API Key 登录无法提供订阅额度。",
-    connectionIssueNetwork: "网络中断，或 DNS、代理、路由异常，无法访问 OpenAI。",
-    connectionIssueVpn: "中国大陆网络未开启 VPN，或 VPN 节点不可用、不稳定。",
-    connectionIssueSecurity: "防火墙、安全软件或公司网络策略阻止了 Codex 进程或连接。",
-    connectionIssueServer: "OpenAI 服务临时故障、维护，或请求持续超时。",
+    connectionDisconnectedIntro: "暂未获取到 Codex 额度。请检查：",
+    connectionIssueClient: "Codex 是否已安装并正常运行，客户端更新是否完成。",
+    connectionIssueAccount: "登录是否有效，当前是否使用 API Key 而非订阅账号。",
+    connectionIssueNetwork: "网络、DNS 和代理能否访问 OpenAI。",
+    connectionIssueVpn: "在中国大陆，检查 VPN 连接和节点状态。",
+    connectionIssueSecurity: "防火墙、安全软件或企业策略是否拦截 Codex。",
+    connectionIssueServer: "OpenAI 服务是否中断或请求超时。",
     connectionOnlineTitle: "连接正常",
-    connectionOnlineMessage: "与 OpenAI 服务器和 Codex 客户端之间的连接一切正常，快去开启你的 VibeCoding 工作吧！",
+    connectionOnlineMessage: "Codex 已连接，额度同步正常。",
     connectionAcknowledge: "我已知晓",
     subscriptionTitle: "订阅详情",
     subscriptionPlanLabel: "当前订阅套餐",
@@ -382,7 +431,7 @@ const i18n = {
     subscriptionRenewalDue: "续费时间已到，等待 Codex 更新状态",
     subscriptionTimeUnavailable: "Codex 暂未提供订阅时间",
     subscriptionExactNote: "到期时间来自本机 Codex 的订阅声明。",
-    subscriptionProjectedNote: "Codex 当前仅提供上个账期时间，已按原月度周期推算；实际续费时间以订阅平台为准。",
+    subscriptionProjectedNote: "根据上个账期估算",
     fiveHour: "5 小时额度",
     weekly: "1 周额度",
     weeklyForecast: "预计剩余 {value}%",
@@ -401,7 +450,6 @@ const i18n = {
     calendarYear: "记录年份",
     calendarLess: "少",
     calendarMore: "多",
-    calendarHint: "左右滚动，点击格子查看记录",
     calendarDay: "{date}，记录 {count} 次",
     calendarNoRecords: "当天暂无记录",
     calendarTotal: "所选范围记录 {count} 次",
@@ -452,7 +500,6 @@ const i18n = {
     officialResetCardLatest: "{time}",
     officialResetNever: "暂无官方重置记录",
     officialResetHistoryTitle: "官方重置记录",
-    officialResetHistoryHint: "仅展示网站收录的公开重置公告；不再记录本机推断的非自然重置。公告不代表本账户必定已重置。",
     officialResetHistoryEmpty: "尚未记录到符合条件的官方重置",
     officialResetHistoryCount: "共 {count} 次",
     officialResetNewest: "最近一次",
@@ -493,7 +540,7 @@ const i18n = {
     tokenLocalCached: "本机历史快照",
     tokenLocalSource: "已发现的本机实例（含第三方接入）：输入（含缓存）＋输出；{state}。官方账号累计：{account}，单独保留，不相加。",
     tokenLocalComplete: "当前日志已索引",
-    tokenLocalPartial: "重建未完成，部分旧记录尚未核实",
+    tokenLocalPartial: "部分历史记录未核实",
     tokenAccountSource: "当前显示官方账号统计。本机多开及第三方调用在模型用量明细中单列，不与账号总量相加。",
     tokenAccountWithLocalSource: "当前显示官方账号统计。另已核实本机 {local} Token（{state}），包含第三方接入；待核实历史另行保留，不与账号总量相加。",
     statScopeTokenAccount: "覆盖最近一次有效 account/usage/read 返回的官方账号统计及日期桶；不从本机日志推算或累加。日均 Token 以同一官方快照中有用量的日期数为分母，不按日历天数计算。第三方接入与多开日志的本机总量是独立口径，不保证被官方统计覆盖；无有效响应时保留最近一次有效账号快照，不取历史最大值。",
@@ -506,7 +553,6 @@ const i18n = {
     estimatedApiCostShort: "API 等价金额",
     estimatedTotalCost: "本机调用估算",
     openCostDetails: "查看模型用量与 API 成本明细",
-    costEstimateHint: "沿用老版算法：按官方每日用量校准分摊 OpenAI 原生模型的本机记录，再汇总非缓存输入、缓存输入、缓存写入与输出金额；第三方模型独立累计。模型分摊为估算，不等于逐请求实测。官方缺失日期和未注明日期保留原记录；未知模型或无单价依据的部分不补猜费用。校准不覆盖原始账本，也不代表已确认这些差额全部是重复。",
     costCoverage: "{count} 个模型；定价更新 {date}",
     costCoveragePartial: "{count} 个模型；部分未计价；{date}",
     costCoverageTruncated: "历史重读尚未覆盖全部记录，保留已有账本估算",
@@ -514,14 +560,14 @@ const i18n = {
     costVerifiedCoverage: "已重算 {count} 份日志；其余可恢复记录继续参与估价",
     costVerificationPending: "待核实",
     costPriceUnavailable: "未计价",
-    costLegacyAlgorithm: "老版算法：OpenAI 原生模型按官方日桶校准，第三方独立累计。模型分摊为估算。",
+    costLegacyAlgorithm: "按调用时的原厂价格折算。OpenAI 原生用量按官方每日记录校准，中转用量单独统计。",
     costTokenBasis: "费用页输入：校准前 {raw}；校准后合计 {calibrated}，其中第三方 {independent}",
     costUncoveredDates: "官方未覆盖 {count} 个本地用量日期，这些日期按原记录保留",
     costCalibrationUnavailable: "官方日桶暂不可用，当前保留本机原始估算",
     modelCostCalibratedInput: "校准输入（含缓存）",
     modelCostCalibratedOutput: "校准输出",
     modelCostCalibratedRequests: "约 {count} 次校准等效调用",
-    modelCostRateUnavailable: "所需单价缺失",
+    modelCostRateUnavailable: "缺少单价",
     costAmountBreakdown: "当前日志重算 {verified}；历史记录估算 {historical}",
     costContextEstimated: "{count} 个模型缺少部分请求分档，估价依据与范围见模型明细",
     modelCostContextEstimate: "部分请求分档缺失：沿用有效记录金额或基础价估算；可计价部分范围 {minimum}–{maximum}",
@@ -542,7 +588,7 @@ const i18n = {
     modelPricingVendor: "{vendor} 标准文本价",
     modelCostWriteRates: "缓存写入 {shortTtl} ${short} / {longTtl} ${long}（每百万）",
     modelPriceThreshold: "单次输入{operator}{tokens} Token 使用高档价格",
-    modelPricePeak: "按高峰标准价估算，未推断低峰与节假日折扣",
+    modelPricePeak: "DeepSeek 按调用时段计价，高峰以外为半价。",
     modelPriceGlobal: "按 Global 区域价格估算",
     modelCostRequests: "{count} 次调用",
     modelCostCacheWrite: "缓存写入 {tokens}",
@@ -557,6 +603,8 @@ const i18n = {
     activeTaskProjectsMore: "{project} 等 {count} 个项目",
     activeTaskElapsedLabel: "已进行",
     activeTaskRunningStatus: "进行中",
+    taskWaitingForInput: "等待回复",
+    taskAwaitingEvidence: "核对中",
     activeTaskRunningMetric: "进行中",
     activeTaskPendingMetric: "待处理",
     activeTaskLongestLabel: "最长耗时",
@@ -570,8 +618,8 @@ const i18n = {
     activeTaskTimeLabel: "花费时间",
     activeTaskModelsLabel: "模型",
     activeTaskUnpriced: "含未定价模型",
-    activeTaskPartialCost: "仅统计可读取部分",
-    activeTaskDetailsHint: "统计会从本机可读取的普通与归档会话恢复；已完成和中断任务会保留到确认或返回 Codex。",
+    activeTaskPartialCost: "部分记录",
+    activeTaskDetailsHint: "统计包含本机与归档会话。确认任务或返回 Codex 后，已结束的任务移出队列。",
     activeTaskDetailCount: "{count} 个进行中；{completed} 个待处理",
     activeTaskLongest: "历史最长 {time}；最高消费 {cost}",
     activeTaskEmptyDetail: "暂无进行中或待确认的 Codex 任务",
@@ -585,11 +633,11 @@ const i18n = {
     statScopeTitle: "{metric}；统计口径",
     statScopeOpen: "查看“{metric}”统计口径说明",
     statScopeTokenDailyCost: "官方趋势的日均费用与日均 Token 使用同一账号快照及工作天数。金额来自原生模型本机样本推算，不是订阅账单。本机趋势仅在估价与已校验 Token 覆盖同一批有日期的记录时显示日均金额，不计未注明日期的记录、旧账本或其他设备。",
-    statScopeTaskRunning: "进行中任务来自近期本机会话的明确 task_started 状态。当前扫描达到安全文件或字节上限，可能还有未显示的任务；列表不会根据文件更新时间猜测任务状态。",
-    statScopeTaskRunningUnavailable: "当前无法完整读取本机任务状态，因此进行中数量不可用。监测台只接受明确的 task_started 状态，不会根据文件更新时间猜测任务。",
-    statScopeTaskPending: "待处理只保存本次监测台运行期间刚完成或中断、且尚未由你确认的任务。关闭监测台后不会恢复这些任务名称或条目；历史总数和结果分类仍以匿名数字永久保存。",
+    statScopeTaskRunning: "根据近期会话的任务启动和结束事件统计。读取不完整时，待确认的任务暂停计时，不计入当前并发。",
+    statScopeTaskRunningUnavailable: "本机会话暂不可读，无法统计当前并发。待确认的任务保留上次读数。",
+    statScopeTaskPending: "本次运行中已结束、尚未确认的任务。退出后清空待处理列表，保留匿名历史统计。",
     statScopeTaskDuration: "共识别 {total} 个历史任务，其中 {timed} 个具有可靠时长证据。平均时间与总耗时只使用这 {timed} 个任务，缺少结束时间的旧记录会被排除，避免把日志延迟回放误算为任务耗时；最长耗时还会保留监测台曾实际观察到的更高记录。{truncated}",
-    statScopeTaskCost: "消费数据仅按本机可读取普通与归档会话里的模型 Token 事件和标准 API 基础价估算，已记录的 Fast 调用按 2 倍、UltraFast 按 6 倍，不代表 Codex 订阅实际收费。未定价模型、已删除或无法读取的会话不会计入。{truncated}",
+    statScopeTaskCost: "按本机普通和归档会话中每次调用的模型、时间、上下文和速度挡位折算 API 费用。未定价模型、缺少计价依据的记录和无法读取的会话不计入。{truncated}",
     statScopeTaskCount: "总任务数只统计本机普通与归档会话中可读取的明确任务生命周期事件。已删除、损坏或无权限读取的会话无法恢复，也不会通过文件更新时间猜测任务。{truncated}",
     statScopeTruncated: "本次历史扫描达到安全上限，显示值仅覆盖已读取部分。",
     statScopeNotTruncated: "本次可见历史文件均已完成扫描。",
@@ -612,8 +660,8 @@ const i18n = {
     waiting: "等待首次检测",
     checkedNow: "刚刚检测",
     checkedMinutes: "{count} 分钟前检测",
-    autoRefresh: "实时同步",
-    autoRefreshActive: "事件实时同步",
+    autoRefresh: "自动同步",
+    autoRefreshActive: "实时同步",
     reading: "读取 Codex 数据…",
     pinOn: "解锁位置",
     pinOff: "锁定位置",
@@ -621,7 +669,6 @@ const i18n = {
     hide: "隐藏到托盘"
     ,
     backgroundTitle: "工作台背景",
-    backgroundHint: "上传后使用完整图片；需要裁切时点击“重新构图”。位置、模糊与透明度可预览，点击“应用外观”保存。",
     chooseBackground: "选择图片",
     clearBackground: "恢复默认",
     backgroundOpacity: "背景强度",
@@ -633,7 +680,7 @@ const i18n = {
     languageSettingHint: "切换中文或英文显示",
     close: "关闭",
     dropBackground: "拖入图片或点击选择",
-    backgroundRequirement: "PNG、JPEG、WebP、GIF · 最大 20 MB · GIF 使用静态帧",
+    backgroundRequirement: "PNG、JPEG、WebP、GIF（静态帧），最大 20 MB",
     backgroundTooSmall: "图片尺寸无效",
     unsupportedImage: "请选择 PNG、JPG、WebP 或 GIF 图片",
     cropTitle: "调整背景构图",
@@ -644,62 +691,51 @@ const i18n = {
     cropSaving: "正在保存…"
   },
   en: {
-    petTitle: "GPT companion",
+    petTitle: "Desktop pet",
     enterPet: "Switch to pet",
     petHelp: "Fold the workspace into a desktop companion. Drag to snap to an edge. Tap to cycle through quotas, a little thought, and a closed bubble. Return through the right-click menu or tray.",
-    petSize: "Visible pet height",
-    petOnTop: "Keep pet on top",
+    petSize: "Pet height",
+    petOnTop: "Always on top",
     petBubbles: "Bubbles and completion notices",
     petSound: "Squeaky duck sounds",
-    petFailed: "The pet is not ready. Please retry; your workspace is still available.",
+    petFailed: "Could not start the desktop pet",
     allowBackgroundUpscale: "Allow enlarging small images",
     backgroundActual: "Original pixel size",
     backgroundScaleHint: "Images remain complete and are not enlarged by default. Enable enlargement to fill or zoom beyond original pixels.",
-    pricingScope: "Coverage and pricing rules",
+    pricingScope: "Pricing rules",
     brandName: "GPT-Shirotide",
-    ledgerOfficial: "Official basis",
-    ledgerCombined: "Combined basis",
+    ledgerOfficial: "Codex account",
+    ledgerCombined: "Combined usage",
     ledgerOfficialBasis: "Account Tokens × local native-model average rate",
-    ledgerCombinedBasis: "Same Codex basis as left + attributed third-party usage",
+    ledgerCombinedBasis: "Codex account plus deduplicated third-party usage",
     ledgerBaseTokens: "Codex Tokens",
     ledgerBaseCost: "Codex cost",
     ledgerAddonTokens: "Third-party Tokens",
     ledgerAddonCost: "Third-party cost",
-    manualFreeText: "Type any name or choose a suggestion",
-    manualNoSuggestions: "No matching suggestion; your own name is allowed",
     ledgerTokens: "Tokens",
-    ledgerInferredCost: "Inferred cost",
+    ledgerInferredCost: "Estimated cost",
     ledgerTotalCost: "Total cost",
-    ledgerRate: "Inferred rate",
+    ledgerRate: "Average rate",
     ledgerDailyCost: "Daily cost",
     ledgerDailyTokens: "Daily Tokens",
     ledgerInput: "Input incl. cache",
     ledgerRateValue: "{value} / M",
     ledgerCodexPart: "Codex",
-    ledgerManualPart: "Third-party",
+    ledgerRelayPart: "Third-party",
     ledgerAccount: "Account",
     ledgerAccountCached: "Cached snapshot",
     ledgerNoRate: "No rate yet",
     ledgerPartial: "Partly unpriced",
     ledgerComplete: "Priced",
-    ledgerManualEntries: "{count} manual",
     ledgerThirdPartyModels: "{count} third-party models",
-    manualLocalUsage: "Local logs",
-    manualMixedUsage: "Logs + manual",
-    manualIncrementPart: "Add manual usage",
-    manualReplacePart: "Edit manual total",
-    manualCurrentPart: "Current manual part: {tokens} Tokens · {cost}",
-    manualAfterPart: "Updated manual part: {tokens} Tokens · {cost}",
-    manualObservedCurrent: "Local logs: {tokens} Tokens · {cost}; this entry adds extra manual usage",
-    manualDeletePartConfirm: "Delete the manual usage? Automatic usage will remain.",
-    usageLedgerTab: "Two bases",
+    usageLedgerTab: "Summary",
     overviewTrendRange: "Last 30 days",
     overviewQuotas: "Remaining quota",
     queueProject: "Project",
     queueTier: "Tier",
-    lastManualReset: "Last manual reset",
+    lastManualReset: "Last credit used",
     manualResetEmpty: "None recorded",
-    manualResetObserved: "First observed time of the last confirmed credit use: {time}",
+    manualResetObserved: "Credit use confirmed: {time}",
     historyCostRate: "Cost/sec",
     historyPerTask: "Per task",
     historyCostRateHint: "Total API-equivalent cost divided by total task seconds for historical tasks with observed pricing and duration.",
@@ -716,107 +752,81 @@ const i18n = {
     paceExhausted: "Quota exhausted",
     pacePending: "Pending",
     paceCollecting: "Collecting samples",
-    paceOffline: "Offline · awaiting refresh",
+    paceOffline: "Offline",
     paceRefresh: "Awaiting quota update",
     paceAlreadyEmpty: "Already at zero",
     paceBeyondReset: "Lasts until reset",
-    paceRecent: "Last {hours}h · {rate}%/h",
-    paceCycle: "This week {hours}h · {rate}%/h",
+    paceRecent: "{rate}%/h over {hours}h",
+    paceCycle: "{rate}%/h over {hours}h this week",
     paceRecentHint: "Two readings of the same weekly quota show usage rose by {delta} percentage points over {hours} hours. The quota resets {reset}.",
     paceCycleHint: "Usage reached {delta}% over the first {hours} hours of the weekly window. This week-to-date rate is used until recent consumption can be measured. The quota resets {reset}.",
     overviewHighest: "Highest per task",
     pricedCostShare: "{share} of priced cost",
     compositionBasis: "Share of priced cost",
     overviewAccounting: "Lifetime usage & cost",
-    overviewBasis: "Scope",
-    overviewOfficial: "Official",
+    overviewBasis: "Source",
+    overviewOfficial: "Codex",
     overviewCombined: "Combined",
     overviewTaskRecords: "Task history",
     overviewResetTarget: "Target {time}",
     quotaResetShort: "Resets {time}",
-    manualTitle: "Third-party usage",
-    manualAdd: "Add usage",
-    manualAddProvider: "Add provider",
-    manualAddModel: "Add model",
-    manualUpdateMethod: "Update method",
-    manualReplace: "Edit total",
-    manualIncrement: "Add usage",
-    manualProviderModels: "{count} models",
-    manualGroupCount: "{providers} providers · {models} models",
-    manualCurrent: "Current: {tokens} Tokens · {cost}",
-    manualAfter: "After update: {tokens} Tokens · {cost}",
-    manualDelta: "Adding: {tokens} Tokens · {cost}",
-    manualDuplicate: "This provider already has this model. Edit its total or add usage.",
-    manualConflict: "This model changed. Reopen it before updating.",
-    manualInvalid: "Check the provider, model, usage and prices",
-    manualLimit: "The record limit is reached. You can edit an existing total.",
-    manualEdit: "Edit usage",
-    manualEmpty: "No manual entries",
-    manualProvider: "Provider",
-    manualMode: "Data type",
-    manualModeExact: "Exact counts",
-    manualModeEstimate: "Typical ratios",
-    manualTotalTokens: "Total Tokens",
-    manualInputShare: "Input share",
-    manualHitRate: "Hit rate",
-    manualInputPrice: "Input $/M",
-    manualWrite: "Cache-write portion",
-    manualWritePrice: "Cache write $/M",
-    manualCachedPrice: "Cached $/M",
-    manualOutputPrice: "Output $/M",
-    manualRequests: "Requests",
-    manualCachedBlank: "Blank uses hit rate",
-    manualAmount: "Cost",
-    manualActions: "Actions",
-    manualDefaults: "Typical ratios",
-    manualUseMeasured: "Use measured Codex ratios",
-    manualSave: "Save",
-    manualDelete: "Delete",
-    manualDeleteConfirm: "Delete all usage for this model?",
-    manualRequired: "Enter a provider, model and usage above 0",
-    manualSaveFailed: "Save failed; the previous entries are unchanged",
-    manualPreview: "Input {input} · Cached {cached} · Output {output} · {cost}",
-    manualUnpriced: "No rate",
-    manualEstimated: "Estimated",
-    manualCacheAssumed: "Cache at input rate",
-    manualCatalogFilled: "Filled from price list",
-    taskScope: "Task and performance coverage",
+    providerTitle: "Provider usage",
+    providerCount: "{providers} providers, {models} unique models",
+    providerEmpty: "No relay usage yet",
+    providerCalls: "Calls",
+    providerAmount: "API equivalent",
+    rateHistory: "Rate history",
+    rateCurrent: "Current list price",
+    rateStandard: "Standard-rate periods",
+    rateBand: "{start} to {end}",
+    rateBefore: "Before {end}",
+    rateSince: "From {start}",
+    rateOffPeak: "Off-peak",
+    rateBase: "Standard rates",
+    ratePeak: "Peak",
+    rateTime: "Vendor rates at call time",
+    taskScope: "How metrics are calculated",
     navOverview: "Overview",
     navUsage: "Usage & cost",
     navTasks: "Task center",
     navQuota: "Quotas & resets",
-    navUpdates: "Client updates",
+    navUpdates: "Updates",
     mainNavigation: "Main navigation",
     pageSections: "Page sections",
     backOverview: "Back to overview",
     overviewSubtitle: "Quotas, usage and work in progress",
     pageSubtitle: "Local records and verified service data",
     overviewTrend: "Usage trend",
-    overviewTrendHint: "Last 30 days · local input (including cache) plus output",
+    overviewTrendHint: "Local usage over the last 30 days",
     overviewModelCosts: "Cost by model",
     overviewOtherModels: "{count} other models",
-    overviewCostHint: "Allocate the same Codex projection by observed model weights, then merge same-model manual usage. This allocation keeps totals unchanged; local model pricing is in cost details.",
+    overviewCostHint: "Codex cost by local model share, plus deduplicated third-party costs.",
     viewAll: "View all",
     usageTrendTab: "Usage trend",
     usageCostTab: "Model costs",
-    usagePricingTab: "Model prices",
+    usagePricingTab: "Pricing",
     taskStatistics: "Lifetime statistics",
     appearanceAndGeneral: "General & appearance",
-    sourcesTitle: "Instances & data",
-    sourcesHint: "Readable means local logs can be read, not that the remote account is online. Older records without instance attribution stay in totals.",
-    sourcesUnavailable: "Instance directories are temporarily unavailable. Try again later.",
-    sourcesEmpty: "No local instance directories were found.",
-    sourceReadable: "Readable session directory types: {count}",
-    sourceNoSessions: "Directory found; no readable sessions yet",
+    themeTitle: "Color theme",
+    theme_arctic: "Arctic Bloom",
+    theme_mist: "Serene Mist",
+    theme_coral: "Coral Velvet",
+    theme_ocean: "Ocean Depths",
+    theme_mint: "Mint Breeze",
+    theme_aurora: "Aurora Blend",
+    sourcesTitle: "Data sources",
+    sourcesUnavailable: "Could not read instance folders",
+    sourcesEmpty: "No local instances found",
+    sourceReadable: "{count} session folders",
+    sourceNoSessions: "No readable sessions",
     sourceCount: "{count} instances found",
-    refreshSources: "Detect instances again",
-    sourceScanSummary: "{count} session files indexed in total; {state}. Directory discovery does not establish complete per-instance indexing.",
+    refreshSources: "Detect again",
+    sourceScanSummary: "{count} sessions indexed, {state}",
     connectionStatusTitleKey: "Connection diagnostics",
-    diagnosticsHint: "Click the connection indicator or the button below for diagnostics. Online means a successful remote quota read. Local tasks and usage history remain available offline.",
     aboutTitle: "About",
-    aboutDescription: "A white-dragon desktop companion for Codex quotas, tasks, multi-provider usage and API-equivalent costs.",
+    aboutDescription: "Codex quotas, tasks and provider usage",
     localDataHint: "Processed locally. Conversation text is never read or stored.",
-    workspaceFooter: "Local records · API equivalents (USD)",
+    workspaceFooter: "Local cost estimates in USD",
     alwaysOnTopSetting: "Always on top",
     alwaysOnTopHint: "Keep this workspace above other normal windows",
     closeBehaviorTitle: "When closing the window",
@@ -841,8 +851,83 @@ const i18n = {
     cropCurrentWindow: "Current window",
     cropOriginal: "Original ratio",
     useWholeBackground: "Use entire image",
-    pricingExplain: "USD per million Tokens at standard text API rates. Input already includes cache; cache reads are not additional Tokens. Fast calls use 2× the estimated rate and UltraFast calls use 6×. This table shows base rates. Per-request context tiers and long-TTL cache writes are described in model cost details. Unpublished rates show — and are not free.",
-    pricingSummary: "Prices checked {date} · {count} models",
+    pricingExplain: "USD per million text tokens. All providers use the original vendor’s rates at call time. Tiers include cached input per request. Unknown write duration uses the short rate. Regional, relay, tool and storage fees are excluded.",
+    pricingSummary: "{count} models, catalog updated {date}",
+    localEstimate: "Local API estimate",
+    allVendors: "All vendors",
+    priceFilter: "Filter rates",
+    allPrices: "All rates",
+    priceListed: "Official rates",
+    pricePending: "Unpriced",
+    priceShortOnly: "Up to {limit} input tokens per request",
+    priceTierValues: "Above {limit}: {input} in, {output} out",
+    priceHasCache: "Cache read priced",
+    priceHasWrites: "Long writes priced",
+    priceTiered: "Context tiers",
+    priceIncomplete: "Missing cache rates",
+    expandAll: "Expand all",
+    collapseAll: "Collapse all",
+    catalogCount: "{vendors} vendors, {count} models, {priced} priced",
+    catalogPriced: "{count} with official rates",
+    priceUnit: "USD per 1M tokens",
+    priceInput: "Input",
+    priceRead: "Cache read",
+    priceShort: "Write",
+    priceLong: "Long write",
+    priceTier: "At {limit} input: ×{input} in, ×{output} out",
+    priceVerify: "View",
+    pricePrev: "Previous models",
+    priceNext: "Next models",
+    antStampOdd: "Company testicle count: odd!",
+    antStampWarrior: "Dario, the One-Balled Warrior!",
+    antStampCult: "A cult!",
+    writeTtl: "Cache write TTL: short / long = {ttl}",
+    clearFilters: "Reset filters",
+    noModelMatches: "No matching models",
+    searchSource: "Search models, makers or providers",
+    sourceColumn: "Usage source",
+    allSources: "All sources",
+    sourceCustom: "Other relays",
+    sourceUnconfirmed: "Unverified history",
+    sourceAllocated: "Estimated split",
+    sourceOpenAI: "OpenAI route",
+    sourceSubscription: "ChatGPT subscription",
+    sourceApi: "OpenAI API",
+    sourceLocal: "Local runtime",
+    sourceUnknown: "Unverified source",
+    sourceCalibrated: "Account adjusted",
+    sourceEstimated: "Estimated",
+    subscriptionUnverified: "Plan unverified",
+    reasoningSubset: "Reasoning",
+    modelResults: "{count} models",
+    viewSourceDetails: "View usage by model",
+    allTaskKinds: "All types",
+    taskWaitingEmpty: "No tasks awaiting review",
+    taskRunningEmpty: "No running tasks",
+    taskManagedOutcome: "Goal steps stopped",
+    taskOutcomeTitle: "Recorded outcomes",
+    taskDurationCoverage: "With valid duration",
+    taskHistoryCost: "Recorded API cost",
+    taskAverageSpeedCost: "Cost per second",
+    taskIncompleteOutcomes: "Unclassified",
+    sourceFiles: "Discovered sessions",
+    sourceCompressed: "Compressed logs",
+    sourcePending: "Pending index",
+    sourceRetained: "Retained records",
+    sourceUsageTitle: "Local usage by source",
+    sourceUnattributed: "No model evidence",
+    diagnosticRemote: "Remote quota",
+    diagnosticLatest: "Last quota check",
+    diagnosticHistory: "Task history",
+    diagnosticLocal: "Local sessions",
+    diagnosticOnline: "Online",
+    diagnosticOffline: "Offline",
+    diagnosticAccount: "Account usage",
+    diagnosticLimited: "Partial",
+    diagnosticOK: "Available",
+    sourceScope: "Named models in local logs. Input includes cache and output includes reasoning.",
+    statScopeModelCost: "Indexed local sessions, including compressed and archived logs. Provider records include relay traffic only. Unnamed relays appear under Other relays. Hit rate is cache reads divided by total input. Output includes reasoning. Costs use the maker's rates, context and speed tier at call time. Dates are UTC. Calls without pricing evidence and other devices are excluded from costs. Splits use token shares. Subscription requires authentication evidence. {localState}.",
+    statScopeTaskOutcomes: "Outcome shares divide by {total} recorded historical tasks, excluding live work. Unclassified records are shown separately. Missing, corrupt and unreadable logs cannot be counted. {truncated}",
     pricingSearch: "Search model or vendor",
     pricingModel: "Model",
     modelPricingVendorLabel: "Vendor",
@@ -851,7 +936,6 @@ const i18n = {
     pricingUnavailable: "Price catalog unavailable",
     taskSearch: "Search project or model",
     taskDetails: "Task details",
-    taskOutcomes: "By conversation turn · Completed {completed} · Manually interrupted {manual} · Abnormally interrupted {abnormal} · Goal steps stopped {managed}",
     noMatchingTasks: "No tasks match the current filters.",
     backgroundInvalidDimensions: "Image is invalid or exceeds 16,000 pixels per side / 40 million pixels.",
     backgroundSaving: "Saving image…",
@@ -872,27 +956,34 @@ const i18n = {
     noticeInstalled: "Codex updated successfully",
     noticeCreditCount: "{count} new credits",
     noticeTarget: "Target time {time}",
-    monitorUpdateAvailable: "v{version} is available. After download, Shirotide restarts when tasks are idle.",
-    monitorUpdateDownload: "Download update",
-    monitorDownloadFailed: "Download failed for v{version}. Click to retry.",
+    monitorUpdateAvailable: "v{version} is available",
+    monitorUpdateDownload: "Download",
+    monitorDownloadFailed: "Download failed for v{version}",
+    monitorUpdateCurrent: "Up to date (v{version})",
+    releaseChanges: "What's new",
+    releaseLater: "Later",
+    releaseBackground: "Download in background",
+    releaseRetry: "Retry download",
+    releaseLoading: "Loading GitHub release notes",
+    releaseEmpty: "No release notes available",
     noticeProbabilityWindow: "{hours}h {from}% → {to}%",
     accountNoPhoto: "No profile picture available. Showing email initial.",
-    monitorUpdateTitle: "Monitor updates",
-    monitorUpdateHint: "Checks automatically. After you choose to download, Shirotide restarts when tasks are idle.",
+    monitorUpdateTitle: "Shirotide updates",
+    monitorUpdateHint: "After download, Shirotide restarts when tasks are idle.",
     monitorUpdateCheck: "Check updates",
     monitorUpdateInstall: "Restart and update",
-    monitorUpdateIdle: "Current version {version}",
+    monitorUpdateIdle: "Current version v{version}",
     monitorUpdateChecking: "Checking GitHub",
     monitorUpdateDownloading: "Downloading v{version}, {percent}%",
-    monitorUpdateReady: "v{version} ready. Waiting for idle tasks.",
+    monitorUpdateReady: "v{version} will install when tasks are idle.",
     monitorUpdateError: "Update unavailable. Will retry later.",
     monitorUpdateDevelopment: "Development build. Updates disabled.",
     goalUsage: "Goal total: {tokens} Tokens, time {time}",
     taskModelUsage: "Input {input} (cached {cached}), output {output}",
-    fullCostScan: "Rescan all sessions",
-    costScanRunning: "Rescanning; {pending}/{total} remaining",
-    costScanRecorded: "{count} retained records await verification against readable logs",
-    costScanIdle: "{count} sessions recorded, including archives",
+    fullCostScan: "Rescan sessions",
+    costScanRunning: "{pending} of {total} sessions left",
+    costScanRecorded: "{count} records to verify",
+    costScanIdle: "{count} sessions indexed",
     costScanFailed: "Scan unavailable. Please retry later.",
     modelCostPricingPending: "Pricing evidence incomplete",
     latestTaskTitle: "Latest task",
@@ -911,8 +1002,13 @@ const i18n = {
     taskLastOutputSpan: "Last output span",
     taskPreviousStreamHint: "Last timed task: {project} ({time}).",
     taskReasoningTokens: "Reasoning tokens",
-    taskReasoningIncluded: "Includes {tokens} reasoning tokens in output and average TPS",
-    taskTierEvidence: "Estimated per call from its recorded tier or applied settings. Fast uses 2× standard rates and UltraFast uses 6×.",
+    taskReasoningIncluded: "Includes {tokens} reasoning tokens, excluded from TPS",
+    taskTextDuration: "Text output time",
+    taskLastTextDuration: "Last text output",
+    taskTextEvidence: "Sum of timed text segments with reported token counts.",
+    taskSpeedEvidence: "{count} segments, {tokens} text tokens in {duration}. Excludes reasoning, tools and waits.",
+    taskSpeedMissing: "No timed text segments",
+    taskTierEvidence: "Uses the model, speed tier and official rates in effect at call time.",
     taskNoFilterMatch: "No tasks match these filters",
     taskTotalTokens: "Total tokens",
     taskPeakRate: "Peak tok/s",
@@ -924,8 +1020,8 @@ const i18n = {
     taskReasoningEffort: "Reasoning effort",
     taskPersistent: "Persistent reasoning",
     taskNotRecorded: "Not recorded",
-    taskRateShort: "Output intervals; tok/s",
-    taskTelemetryScope: "Latest observed turn (live while running): {task}. Covers up to 96 local/archived sessions modified in the last 7 days, excluding other devices and unlogged calls. First-token latency comes from the official log. Total tokens = input (including cache) + output. Peak/min are output rates between log records; average = output tokens / entire turn duration, including tool waits, not per-token decoding speed. Missing fields show —; partial scans show a token lower bound.",
+    taskRateShort: "Text TPS",
+    taskTelemetryScope: "Latest task: {task}. Up to 96 local and archived sessions from the last 7 days, excluding other devices and unlogged calls. Total = input (including cache) + output (including reasoning). Average TPS divides timed text tokens by summed text durations. Highs and lows are per segment. Reasoning, tools, waits and known disconnections are excluded. Cache hit rate divides reads by input. Partial scans show lower bounds.",
     quotaPausedShort: "Officially paused",
     quotaUncapped: "Uncapped",
     quotaProFiveHour: "No 5-hour limit with Pro",
@@ -940,12 +1036,12 @@ const i18n = {
     checkpointTitle: "Public reset announcements",
     checkpointLocal: "Local account observations",
     checkpointLatest: "{time}",
-    checkpointMethod: "From {count} gaps between confirmed global resets in the last {days} days; median {median} days, modeled as an exponential half-life for 24/48-hour odds. Excludes credit grants, teasers and unconfirmed records. This is a global announcement trend, not a guarantee for your account; waiting longer does not increase it.",
+    checkpointMethod: "{count} global reset intervals in {days} days, with a median of {median} days. An exponential model estimates 24 and 48 hour odds, excluding grants and unconfirmed events.",
     checkpointFreshness: "Source: {source}; Source check {time}; Retrieved {fetched}",
     checkpointWarning: "Source check is older than 24 hours or unavailable. Odds are hidden; newer resets may be missing.",
-    checkpointAccountHint: "Announcements can be recovered after reconnecting. Account resets require local quota evidence.",
+    checkpointAccountHint: "Global announcements are separate from account quotas.",
     checkpointSourceLink: "View source ↗",
-    checkpointSourceMethod: "Experimental historical model using the latest {count} completed reset intervals. It has not beaten every baseline. Excludes grants, teasers and unconfirmed resets; global trends do not guarantee an account reset.",
+    checkpointSourceMethod: "Estimated from {count} confirmed global reset intervals, excluding credit grants and announcements.",
     checkpointPromise: "Tibo reset commitment",
     checkpointSoon: "Reset soon",
     checkpointAwaiting: "Awaiting reset confirmation",
@@ -953,8 +1049,8 @@ const i18n = {
     checkpointNoPromise: "No active commitment",
     checkpointNoTime: "Timing unspecified",
     checkpointSignalLabel: "Commitment odds",
-    checkpointSignalHint: "The checkpoint assigns this probability to Tibo's commitment, ahead of historical odds. The countdown follows the announced target; timing and completion still require confirmation.",
-    checkpointIdleHint: "Waiting for an explicit reset commitment. Historical 24/48-hour odds appear below; common reset hours never supply a countdown.",
+    checkpointSignalHint: "Countdown to the announced time. Reset pending confirmation.",
+    checkpointIdleHint: "No reset scheduled",
     checkpointTarget: "Announced target: {time}",
     checkpointWindow: "Announced window: {start} to {end}",
     checkpointPromiseSource: "Read the commitment ↗",
@@ -1006,15 +1102,15 @@ const i18n = {
     openConnectionStatus: "View current connection status",
     connectionDisconnectedLabel: "Connection lost",
     connectionDisconnectedTitle: "Connection lost",
-    connectionDisconnectedIntro: "The monitor cannot connect to the OpenAI service and the Codex client. Check the following:",
-    connectionIssueClient: "The Codex client is missing, stopped, crashed, updating, or restarting, so its local app-server is unavailable.",
-    connectionIssueAccount: "Codex is signed out, the session or account authorization has expired, or API-key sign-in cannot provide subscription quota data.",
-    connectionIssueNetwork: "The network is offline, or DNS, proxy, or routing problems are blocking OpenAI.",
-    connectionIssueVpn: "In mainland China, the VPN is off or its route is unavailable or unstable.",
-    connectionIssueSecurity: "A firewall, security tool, or company network policy is blocking Codex or its connection.",
-    connectionIssueServer: "OpenAI is temporarily unavailable or under maintenance, or requests keep timing out.",
+    connectionDisconnectedIntro: "Codex quota is unavailable. Check:",
+    connectionIssueClient: "Codex is installed and running, and any client update has finished.",
+    connectionIssueAccount: "You are signed in with a subscription rather than an API key.",
+    connectionIssueNetwork: "Your network, DNS and proxy can reach OpenAI.",
+    connectionIssueVpn: "In mainland China, check your VPN connection and route.",
+    connectionIssueSecurity: "Your firewall, security software or company policy allows Codex.",
+    connectionIssueServer: "OpenAI is available and requests are not timing out.",
     connectionOnlineTitle: "Connection normal",
-    connectionOnlineMessage: "The connection to the OpenAI service and Codex client is working normally. Time to get back to your VibeCoding work!",
+    connectionOnlineMessage: "Codex is connected and quotas are in sync.",
     connectionAcknowledge: "Got it",
     subscriptionTitle: "Subscription details",
     subscriptionPlanLabel: "Current plan",
@@ -1026,7 +1122,7 @@ const i18n = {
     subscriptionRenewalDue: "Renewal is due; waiting for Codex to update",
     subscriptionTimeUnavailable: "Codex has not provided subscription timing",
     subscriptionExactNote: "The expiry time comes from the local Codex subscription claim.",
-    subscriptionProjectedNote: "Codex currently exposes the previous billing period, so this is projected using its monthly cycle. Check your subscription platform for the final renewal time.",
+    subscriptionProjectedNote: "Based on the previous billing period",
     fiveHour: "5-hour quota",
     weekly: "Weekly quota",
     weeklyForecast: "Est. left {value}%",
@@ -1045,7 +1141,6 @@ const i18n = {
     calendarYear: "Record year",
     calendarLess: "Less",
     calendarMore: "More",
-    calendarHint: "Scroll sideways; select a day for details",
     calendarDay: "{date}; recorded resets: {count}",
     calendarNoRecords: "No records for this day",
     calendarTotal: "{count} resets recorded in this range",
@@ -1096,7 +1191,6 @@ const i18n = {
     officialResetCardLatest: "{time}",
     officialResetNever: "No official reset recorded",
     officialResetHistoryTitle: "Official reset history",
-    officialResetHistoryHint: "Only website-sourced public announcements are shown. Local inferred resets are retired. An announcement does not prove an account reset.",
     officialResetHistoryEmpty: "No qualifying official reset has been recorded",
     officialResetHistoryCount: "{count} total",
     officialResetNewest: "Latest",
@@ -1137,7 +1231,7 @@ const i18n = {
     tokenLocalCached: "Cached local records",
     tokenLocalSource: "Discovered local instances, including third-party providers: input (including cache) + output; {state}. Official account total: {account}, kept separately and never added.",
     tokenLocalComplete: "current logs indexed",
-    tokenLocalPartial: "rebuild incomplete; some older records remain unverified",
+    tokenLocalPartial: "some history is unverified",
     tokenAccountSource: "Showing official account usage. Local multi-instance and third-party calls appear separately in model details and are never added to the account total.",
     tokenAccountWithLocalSource: "Showing official account usage. Separately, {local} local Tokens are verified ({state}), including third-party providers. Unverified history is retained separately and never added to the account total.",
     statScopeTokenAccount: "Includes the official account summary and dated buckets from the latest valid account/usage/read snapshot; local logs never replace or add to this total. Daily average Tokens divide by dates with usage in that same official snapshot, not calendar days. Local multi-instance and third-party usage has a separate population that the official endpoint may not cover. When unavailable, the latest valid account snapshot is retained without taking historical maxima.",
@@ -1150,7 +1244,6 @@ const i18n = {
     estimatedApiCostShort: "API cost estimate",
     estimatedTotalCost: "Local call estimate",
     openCostDetails: "View model usage and API cost details",
-    costEstimateHint: "Uses the legacy algorithm: allocate native OpenAI usage against official daily buckets, then aggregate uncached input, cached input, cache writes and output costs. Third-party models remain independent. Model allocation is an estimate, not per-request measurement. Missing official dates and undated records retain their local evidence. Unknown models or missing pricing evidence do not receive invented costs. Calibration does not overwrite the raw ledger or prove every adjustment is replayed usage.",
     costCoverage: "{count} models; Pricing updated {date}",
     costCoveragePartial: "{count} models; Some unpriced; {date}",
     costCoverageTruncated: "History re-reading is incomplete; retained ledger entries remain in the estimate",
@@ -1158,14 +1251,14 @@ const i18n = {
     costVerifiedCoverage: "{count} logs recalculated; other recoverable records remain priceable",
     costVerificationPending: "Unverified",
     costPriceUnavailable: "Unpriced",
-    costLegacyAlgorithm: "Legacy algorithm: native OpenAI models use official daily calibration; third-party usage remains independent. Model allocation is estimated.",
+    costLegacyAlgorithm: "All routes use the maker's rates at call time. Native OpenAI usage is calibrated daily. Relay usage is counted separately.",
     costTokenBasis: "Cost-page input: {raw} before calibration; {calibrated} after calibration, including {independent} independent third-party Tokens",
     costUncoveredDates: "{count} local usage dates have no official bucket and retain their recorded usage",
     costCalibrationUnavailable: "Official daily buckets are unavailable; retaining the raw local estimate",
     modelCostCalibratedInput: "Calibrated input",
     modelCostCalibratedOutput: "Calibrated output",
     modelCostCalibratedRequests: "Approximately {count} calibrated call equivalents",
-    modelCostRateUnavailable: "Used rate unavailable",
+    modelCostRateUnavailable: "Missing rate",
     costAmountBreakdown: "Recalculated logs {verified}; historical estimates {historical}",
     costContextEstimated: "{count} models lack some request tiers; see model details for estimate bases and ranges",
     modelCostContextEstimate: "Some request tiers are missing: using supported recorded amounts or base rates; priced-component range {minimum}–{maximum}",
@@ -1186,7 +1279,7 @@ const i18n = {
     modelPricingVendor: "{vendor} standard text rates",
     modelCostWriteRates: "Cache writes {shortTtl} ${short} / {longTtl} ${long} per 1M",
     modelPriceThreshold: "Higher rates when request input {operator}{tokens} Tokens",
-    modelPricePeak: "Peak list-rate equivalent; off-peak and holiday discounts are excluded",
+    modelPricePeak: "DeepSeek charges half price outside peak hours.",
     modelPriceGlobal: "Global-region equivalent rates",
     modelCostRequests: "{count} calls",
     modelCostCacheWrite: "Cache writes {tokens}",
@@ -1201,6 +1294,8 @@ const i18n = {
     activeTaskProjectsMore: "{project} + {count} more",
     activeTaskElapsedLabel: "Elapsed",
     activeTaskRunningStatus: "Running",
+    taskWaitingForInput: "Awaiting reply",
+    taskAwaitingEvidence: "Rechecking",
     activeTaskRunningMetric: "Running",
     activeTaskPendingMetric: "Pending",
     activeTaskLongestLabel: "Longest",
@@ -1214,8 +1309,8 @@ const i18n = {
     activeTaskTimeLabel: "This turn time",
     activeTaskModelsLabel: "Models",
     activeTaskUnpriced: "Includes unpriced models",
-    activeTaskPartialCost: "Only the readable portion is counted",
-    activeTaskDetailsHint: "Statistics are recovered from readable local and archived sessions. Completed and interrupted tasks stay until confirmed or returned to Codex.",
+    activeTaskPartialCost: "Partial data",
+    activeTaskDetailsHint: "Local and archived sessions are included. Finished tasks leave the queue when acknowledged or when you return to Codex.",
     activeTaskDetailCount: "{count} running; {completed} to review",
     activeTaskLongest: "Longest ever {time}; Highest cost {cost}",
     activeTaskEmptyDetail: "No active or unconfirmed Codex tasks",
@@ -1229,11 +1324,11 @@ const i18n = {
     statScopeTitle: "{metric}; Coverage",
     statScopeOpen: "View the coverage notes for {metric}",
     statScopeTokenDailyCost: "Account trend averages use the same account snapshot and work-day denominator. Cost is estimated from sampled native model usage, not a subscription bill. Local trends show a daily cost only when the estimate and verified Tokens cover the same dated records, excluding undated usage, unverified ledgers and other devices.",
-    statScopeTaskRunning: "Running tasks require an explicit task_started state in recent readable local sessions. This scan reached a safe file or byte bound, so another task may be omitted. File modification time is never used to guess that a task is running.",
-    statScopeTaskRunningUnavailable: "The local task state cannot currently be read completely, so the running count is unavailable. The monitor requires an explicit task_started state and never guesses from file modification time.",
-    statScopeTaskPending: "Pending contains only newly completed or interrupted tasks from this monitor session that you have not confirmed. Project names and pending entries are not restored after the monitor exits; anonymous historical totals and outcome counts remain permanently stored.",
+    statScopeTaskRunning: "Running counts use start and stop events from recent local sessions. Incomplete reads freeze unconfirmed tasks and exclude them from concurrency.",
+    statScopeTaskRunningUnavailable: "Local sessions are unavailable. Unconfirmed tasks retain their last readings and concurrency is unknown.",
+    statScopeTaskPending: "Completed or interrupted tasks awaiting confirmation in this session. Quitting clears the list but retains anonymous totals.",
     statScopeTaskDuration: "{total} historical tasks were identified, and {timed} have reliable duration evidence. Average and total time use only those {timed} tasks. Older records without an end time are excluded so delayed log replay cannot inflate elapsed time. The longest record also retains a higher value directly observed by the monitor. {truncated}",
-    statScopeTaskCost: "Cost statistics estimate readable model Token events from local and archived sessions using standard API base prices with 2× for recorded Fast calls and 6× for UltraFast. These are estimated charges. Unpriced models and deleted or unreadable sessions are excluded. {truncated}",
+    statScopeTaskCost: "Local and archived calls use the vendor rate, context and speed tier at call time. Unpriced calls, missing pricing evidence and unreadable sessions are excluded. {truncated}",
     statScopeTaskCount: "Total tasks counts explicit lifecycle events in readable local and archived sessions. Deleted, corrupt, or inaccessible sessions cannot be recovered, and file modification time is not used to invent tasks. {truncated}",
     statScopeTruncated: "The current history scan reached its safety bound, so the value covers only the scanned portion.",
     statScopeNotTruncated: "All currently visible history files were scanned.",
@@ -1256,15 +1351,14 @@ const i18n = {
     waiting: "Waiting for first check",
     checkedNow: "Checked just now",
     checkedMinutes: "Checked {count}m ago",
-    autoRefresh: "Live sync",
-    autoRefreshActive: "Live event sync",
+    autoRefresh: "Auto sync",
+    autoRefreshActive: "Live sync",
     reading: "Reading Codex data…",
     pinOn: "Unlock position",
     pinOff: "Lock position",
     minimize: "Minimize",
     hide: "Hide to tray",
     backgroundTitle: "Workspace background",
-    backgroundHint: "Uploads keep the entire image. Choose Reframe image to crop explicitly. Preview position, blur and opacity, then Apply appearance to save.",
     chooseBackground: "Choose image",
     clearBackground: "Use default",
     backgroundOpacity: "Background strength",
@@ -1276,7 +1370,7 @@ const i18n = {
     languageSettingHint: "Switch between Chinese and English",
     close: "Close",
     dropBackground: "Drop an image or click to choose",
-    backgroundRequirement: "PNG, JPEG, WebP, GIF · up to 20 MB · static GIF frame",
+    backgroundRequirement: "PNG, JPEG, WebP or still GIF, up to 20 MB",
     backgroundTooSmall: "Invalid image dimensions",
     unsupportedImage: "Choose a PNG, JPG, WebP, or GIF image",
     cropTitle: "Frame background image",
@@ -1349,19 +1443,14 @@ const elements = Object.fromEntries([
   "statScopeModal", "statScopeTitle", "statScopeMessage", "statScopeClose",
   "statScopeDone",
   "lastChecked", "autoRefreshLabel", "loadingLayer", 
-  "ledgerOfficialDaily", "estimatedCostValue", "ledgerManualCost",
+  "ledgerOfficialDaily", "estimatedCostValue", "ledgerRelayCost",
   "ledgerOfficialChip", "ledgerOfficialCost", "ledgerCombinedChip", "ledgerCombinedTokens",
   "ledgerCombinedCost", "overviewCompositionBar", "overviewModelList",
   "ledgerOfficialState", "ledgerOfficialTokens", "ledgerOfficialCostDetail", "ledgerOfficialRate", "ledgerOfficialDays",
   "ledgerOfficialDailyTokens", "ledgerOfficialDailyCost", "ledgerCombinedState", "ledgerCombinedTokensDetail",
   "ledgerCombinedCostDetail", "ledgerBaseTokens", "ledgerBaseCost", "ledgerAddonTokens", "ledgerAddonCost",
-  "ledgerSplitBar", "ledgerCodexShare", "ledgerManualShare",
-  "manualCount", "manualDefaultInputShare", "manualDefaultHitRate", "manualUseMeasured", "manualAdd",
-  "manualTableBody", "manualEmpty", "manualModal", "manualForm", "manualModalTitle", "manualClose",
-  "manualProvider", "manualModel", "manualInput", "manualCached",
-  "manualOutput", "manualTotal", "manualShare", "manualHit", "manualInputPrice", "manualCachedPrice",
-  "manualOutputPrice", "manualRequests", "manualPreview", "manualError", "manualDelete", "manualCancel", "manualSave",
-  "manualUpdateControls", "manualCurrent", "manualLedgerError", "manualWrite", "manualWritePrice"
+  "ledgerSplitBar", "ledgerCodexShare", "ledgerRelayShare",
+  "providerToggle"
 ].map(id => [id, document.getElementById(id)]));
 
 let language = "zh";
@@ -1378,13 +1467,14 @@ let unsubscribeSnapshot = null;
 let unsubscribeTasks = null;
 let unsubscribeCheckpoints = null;
 let latestCheckpoints = null;
-let isRefreshing = false;
+let refreshSequence = 0;
 let backgroundDataUrl = null;
 let backgroundOpacity = 0.34;
 let savedBackgroundOpacity = 0.34;
 let backgroundNaturalSize = null;
 let backgroundLoadedDataUrl = null;
-let backgroundAppearance = { fit: "contain", x: 50, y: 50, zoom: 100, blur: 0, veil: 18, cardOpacity: 80, reducedTransparency: false, allowUpscale: false };
+const { themes, defaultTheme, normalizeTheme } = window.AppearanceThemes;
+let backgroundAppearance = { theme: defaultTheme, fit: "contain", x: 50, y: 50, zoom: 100, blur: 0, veil: 18, cardOpacity: 80, reducedTransparency: false, allowUpscale: false };
 let savedAppearance = { ...backgroundAppearance };
 let workbenchReady = false;
 let selectedTaskIdentity = null;
@@ -1464,17 +1554,23 @@ function cancelSecondaryModalTransition(modal) {
   secondaryModalTransitions.delete(modal);
 }
 
-function openSecondaryModal(modal, focusTarget) {
+function openSecondaryModal(modal, focusTarget, onShow) {
   if (modal.dataset.panel) {
     const [page, tab] = modal.dataset.panel.split(":");
     window.Workbench.navigate(page, tab); return;
   }
   const blocking = [...document.querySelectorAll('[aria-modal="true"]')].find(node => node !== modal && !node.hidden);
   if (blocking) {
-    if (!secondaryModalQueue.some(item => item.modal === modal)) secondaryModalQueue.push({ modal, focusTarget });
+    if (!secondaryModalQueue.some(item => item.modal === modal)) secondaryModalQueue.push({ modal, focusTarget, onShow });
     return;
   }
   if (modal === elements.connectionStatusModal) renderConnectionStatusDialog();
+  // A native select picker lives above the workspace, even when it becomes inert.
+  const picker = document.querySelector("select:open");
+  if (picker) {
+    picker.blur();
+    if (picker.matches(":open")) picker.replaceWith(picker);
+  }
   setWorkspaceInert(true);
   cancelSecondaryModalTransition(modal);
   modal.inert = false;
@@ -1482,6 +1578,10 @@ function openSecondaryModal(modal, focusTarget) {
   modal.classList.remove("is-entering", "is-closing");
   modal.hidden = false;
   if (modal === elements.notificationsModal) renderNotifications();
+  // Focus is synchronous. A pointer or automatic handoff isn't keyboard navigation.
+  document.documentElement.classList.remove("keyboard-nav");
+  focusTarget?.focus({ preventScroll: true });
+  if (onShow) { onShow(); return; }
 
   // Restart the entrance sequence when a close is interrupted and the same
   // dialog is immediately reopened.
@@ -1508,11 +1608,9 @@ function openSecondaryModal(modal, focusTarget) {
   transition.timer = setTimeout(finish, SECONDARY_MODAL_ENTER_FALLBACK_MS);
   secondaryModalTransitions.set(modal, transition);
   modal.classList.add("is-entering");
-  // Keyboard focus must not wait for a paint, which an occluded window may defer.
-  focusTarget?.focus({ preventScroll: true });
 }
 
-function closeSecondaryModal(modal, restoreFocus, { onClose, onHidden } = {}) {
+function closeSecondaryModal(modal, restoreFocus, { onClose, onHidden, onExit } = {}) {
   if (modal?.dataset.panel) { onClose?.(); window.Workbench.navigate("overview"); onHidden?.(); return; }
   if (!modal || modal.hidden || modal.classList.contains("is-closing")) return;
 
@@ -1540,7 +1638,7 @@ function closeSecondaryModal(modal, restoreFocus, { onClose, onHidden } = {}) {
     modal.removeAttribute("aria-hidden");
     onHidden?.();
     const queued = secondaryModalQueue.shift();
-    if (queued) openSecondaryModal(queued.modal, queued.focusTarget);
+    if (queued) openSecondaryModal(queued.modal, queued.focusTarget, queued.onShow);
     else {
       setWorkspaceInert(false);
       const target = restoreFocus?.isConnected && window.Workbench.visible(restoreFocus) ? restoreFocus : document.getElementById("pageTitle");
@@ -1548,6 +1646,12 @@ function closeSecondaryModal(modal, restoreFocus, { onClose, onHidden } = {}) {
     }
   };
 
+  if (onExit) {
+    secondaryModalTransitions.set(modal, transition);
+    transition.timer = setTimeout(finish, SECONDARY_MODAL_ENTER_FALLBACK_MS);
+    onExit(finish);
+    return;
+  }
   transition.onAnimationEnd = event => {
     if (event.target === dialog && event.animationName === "secondary-dialog-exit") {
       finish();
@@ -1571,7 +1675,7 @@ function applyLanguage() {
   document.querySelectorAll("[data-label-key]").forEach(node => node.setAttribute("aria-label", t(node.dataset.labelKey)));
   document.querySelectorAll("[data-pet-entry]").forEach(node => { node.title = t("enterPet"); });
   document.title = t("appTitle");
-  renderMonitorUpdate();
+  updateCenter.paint();
   document.querySelectorAll("[data-i18n]").forEach(node => {
     node.textContent = t(node.dataset.i18n);
   });
@@ -1630,7 +1734,52 @@ function applyLanguage() {
   }
 }
 
+function initializeThemePicker() {
+  const picker = document.getElementById("themePicker");
+  for (const [key, theme] of Object.entries(themes)) {
+    const label = document.createElement("label");
+    label.className = "theme-choice";
+    const radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "appearanceTheme"; radio.value = key;
+    radio.className = "visually-hidden";
+    const palette = document.createElement("span");
+    palette.className = "theme-palette"; palette.setAttribute("aria-hidden", "true");
+    for (const color of theme.colors) {
+      const chip = document.createElement("i");
+      chip.style.backgroundColor = color;
+      palette.append(chip);
+    }
+    const title = document.createElement("span");
+    title.dataset.i18n = "theme_" + key;
+    const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    check.setAttribute("viewBox", "0 0 24 24"); check.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS(check.namespaceURI, "use");
+    use.setAttribute("href", "#icon-check"); check.append(use);
+    label.append(radio, palette, title, check);
+    picker.append(label);
+  }
+  picker.addEventListener("change", event => {
+    backgroundAppearance.theme = normalizeTheme(event.target.value);
+    document.getElementById("appearanceStatus").textContent = "";
+    applyTheme();
+  });
+}
+
+function applyTheme() {
+  const key = normalizeTheme(backgroundAppearance.theme);
+  const root = elements.app;
+  if (root.dataset.theme === key) return;
+  const theme = themes[key];
+  root.dataset.theme = key;
+  theme.colors.forEach((color, index) => root.style.setProperty("--swatch-" + index, color));
+  for (const role of ["ink", "accent", "primary", "secondary"]) {
+    root.style.setProperty("--theme-" + role, theme[role]);
+  }
+  for (const input of document.querySelectorAll("#themePicker input")) input.checked = input.value === key;
+}
+
 function applyBackground() {
+  applyTheme();
   elements.customBackground.style.backgroundImage = backgroundDataUrl ? 'url("' + backgroundDataUrl + '")' : "none";
   elements.customBackground.style.opacity = backgroundDataUrl ? String(backgroundOpacity) : "0";
   if (backgroundDataUrl && backgroundLoadedDataUrl !== backgroundDataUrl) {
@@ -1797,9 +1946,11 @@ function initializeCropper() {
 
 function syncWorkbench() {
   if (!workbenchReady) return;
-  window.Workbench.sync(latestSnapshot, { usd: formatUsd });
-  const records = activeTaskRecords;
-  elements.taskOutcomeTotals.textContent = t("taskOutcomes", { completed:formatTokenCount(records.completedTaskCount), manual:formatTokenCount(records.manualInterruptedTaskCount), abnormal:formatTokenCount(records.abnormalInterruptedTaskCount), managed:formatTokenCount(records.managedStoppedTaskCount) });
+  window.Workbench.sync(latestSnapshot);
+  window.Workbench.taskSummary(activeTaskRecords, {
+    running: elements.activeTaskDetailRunning.textContent, pending: pendingTasks.length,
+    total: activeTasks.length + pendingTasks.length, rate: elements.historyCostRate.textContent
+  });
 }
 
 function closeTaskDetail() {
@@ -1821,17 +1972,19 @@ function renderTaskDetail() {
   stats.querySelector("strong").dataset.detailElapsed = "true";
   appendActiveTaskStat(stats,t("activeTaskCostLabel"),formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
   appendActiveTaskStat(stats,t("taskFirstToken"),formatTaskTiming(task.telemetry?.firstTokenMs));
-  appendActiveTaskStat(stats,t(task.telemetry?.streamingDurationKind === "output-span" ? "taskOutputSpan" : "taskStreamingDuration"),
+  appendActiveTaskStat(stats,t(task.telemetry?.streamingDurationKind === "text-intervals" ? "taskTextDuration"
+    : task.telemetry?.streamingDurationKind === "output-span" ? "taskOutputSpan" : "taskStreamingDuration"),
     formatTaskTiming(task.telemetry?.streamingDurationMs));
   setTaskSpeedLabel(appendActiveTaskStat(stats,t("taskServiceTier"),""), task.telemetry?.serviceTier);
   const effort = task.telemetry?.reasoningEffort;
   const effortLabel = appendActiveTaskStat(stats, t("taskReasoningEffort"), effort === "persistent" ? t("taskPersistent") : effort || "—");
   appendPersistentBadge(effortLabel, effort);
   appendActiveTaskStat(stats,t("taskTotalTokens"),formatTaskTokens(task.telemetry?.totalTokens, task.telemetry?.partial));
-  appendActiveTaskStat(stats,t("taskReasoningTokens"),formatTaskTokens(task.telemetry?.reasoningOutputTokens, task.telemetry?.partial));
+  appendActiveTaskStat(stats,t("taskReasoningTokens"),formatReasoningTokens(task.telemetry));
+  appendActiveTaskStat(stats, t("taskCacheHitRate"), formatPercent(task.telemetry?.cacheHitRate));
+  appendActiveTaskStat(stats, t("taskAverageRate"), Number.isFinite(task.telemetry?.averageTokensPerSecond)
+    ? task.telemetry.averageTokensPerSecond.toFixed(1) : "—");
   content.append(stats,createTaskModelRows(task));
-  const note=document.createElement("p");note.className="active-task-explanation";
-  note.textContent=t("activeTaskDetailsHint");content.append(note);
 }
 
 function formatDate(timestamp, includeYear = false, compactTime = false) {
@@ -2095,7 +2248,6 @@ function renderResetCalendar(container, events, createRow, source = null) {
     });
     chart.append(months, grid); scroll.append(chart);
     const legend = document.createElement("div"); legend.className = "reset-calendar-legend";
-    const hint = document.createElement("span"); hint.textContent = t("calendarHint"); legend.append(hint);
     const less = document.createElement("span"); less.textContent = t("calendarLess"); legend.append(less);
     for (let level = 0; level <= 4; level++) {
       const square = document.createElement("span"); square.className = "reset-calendar-cell";
@@ -2434,7 +2586,7 @@ function renderClientUpdateHistory(clientUpdate = latestClientUpdate) {
         group.append(label); previousDay = day;
       }
       const item = document.createElement("article"), copy = document.createElement("div");
-      item.className = "client-update-row";
+      item.className = "client-update-row"; item.title = t("clientUpdateHistoryHint");
       const version = document.createElement("strong"), from = document.createElement("span"), time = document.createElement("time");
       version.textContent = `v${record.toVersion}`;
       from.textContent = t("clientUpdateFromVersion", { version: record.fromVersion });
@@ -2505,6 +2657,10 @@ function formatTaskTokens(value, partial) {
   return Number.isFinite(value) ? (partial ? "≥" : "") + formatTokenCount(value) : "—";
 }
 
+function formatReasoningTokens(telemetry) {
+  return formatTaskTokens(telemetry?.reasoningOutputTokens, telemetry?.reasoningPartial || telemetry?.partial);
+}
+
 function formatDashboardTiming(ms) {
   if (!(ms >= 3600000)) return formatTaskTiming(ms);
   const seconds = Math.floor(ms / 1000);
@@ -2513,6 +2669,7 @@ function formatDashboardTiming(ms) {
 }
 
 function getTaskElapsedSeconds(task) {
+  if (task?.awaitingEvidence) return task.elapsedSeconds;
   if (Number.isFinite(task?.startedAt)) {
     return Math.max(0, Math.floor(Date.now() / 1_000) - task.startedAt);
   }
@@ -2541,14 +2698,6 @@ function getActiveTaskModelNames(task) {
   return Array.isArray(task?.models)
     ? [...new Set(task.models.map(model => model.model).filter(Boolean))]
     : [];
-}
-
-function formatPrice(value) {
-  if (!Number.isFinite(value)) return t("tokenUnavailable");
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 6
-  }).format(Number(value) || 0);
 }
 
 function formatTokenDate(value, period = "day") {
@@ -2640,9 +2789,10 @@ function drawTokenBars(
   context.save();
   context.globalAlpha = alpha;
   const gradient = context.createLinearGradient(0, padding.top, 0, height - padding.bottom);
-  gradient.addColorStop(0, "rgba(35,159,187,.96)");
-  gradient.addColorStop(.52, "rgba(82,182,207,.9)");
-  gradient.addColorStop(1, "rgba(153,215,231,.65)");
+  const theme = themes[normalizeTheme(backgroundAppearance.theme)];
+  gradient.addColorStop(0, theme.secondary);
+  gradient.addColorStop(.48, theme.primary + "e0");
+  gradient.addColorStop(1, theme.primary + "70");
 
   bars.forEach((bar, index) => {
     if (!bar.height) return;
@@ -2651,11 +2801,9 @@ function drawTokenBars(
     const animatedY = bar.bottom - animatedHeight;
     const widthBoost = highlighted && !compact ? 2 : 0;
     const renderedWidth = bar.width + widthBoost;
-    context.shadowColor = highlighted
-      ? "rgba(207,255,246,.62)"
-      : "rgba(120,234,213,.28)";
-    context.shadowBlur = highlighted ? 13 : series.length > 120 ? 0 : (compact ? (overview ? 6 : 3) : 7);
-    context.fillStyle = highlighted ? "#087e9e" : gradient;
+    context.shadowColor = theme.primary + (highlighted ? "44" : "18");
+    context.shadowBlur = highlighted ? 7 : series.length > 120 ? 0 : 3;
+    context.fillStyle = highlighted ? theme.accent : gradient;
     context.beginPath();
     context.roundRect(
       bar.x - renderedWidth / 2,
@@ -2680,13 +2828,13 @@ function drawTokenAxes(context, series, width, height, period = tokenPeriod) {
   const padding = TOKEN_CHART_PADDING;
   const maximum = Math.max(1, ...series.map(item => item.tokens));
   context.save();
-  context.fillStyle = "rgba(71,109,128,.85)";
+  context.fillStyle = themes[normalizeTheme(backgroundAppearance.theme)].ink + "c0";
   context.font = tokenAxisFont;
   context.textBaseline = "middle";
   context.textAlign = "right";
   for (const ratio of [1, .5, 0]) {
     const y = padding.top + (height - padding.top - padding.bottom) * (1 - ratio);
-    context.strokeStyle = "rgba(71,109,128,.12)";
+    context.strokeStyle = themes[normalizeTheme(backgroundAppearance.theme)].ink + "1a";
     context.beginPath();
     context.moveTo(padding.left, Math.round(y) + .5);
     context.lineTo(width - padding.right, Math.round(y) + .5);
@@ -2894,100 +3042,27 @@ function renderTokenUsage(usage = {}) {
   if (!elements.tokenUsageModal.hidden) requestAnimationFrame(() => renderTokenUsageModal(false));
 }
 
-function appendModelCostStat(container, label, value) {
-  const item = document.createElement("div");
-  const caption = document.createElement("span");
-  const strong = document.createElement("strong");
-  caption.textContent = label;
-  strong.textContent = value;
-  item.append(caption, strong);
-  container.append(item);
-}
-
-function renderTokenCostDetails(cost = latestSnapshot?.tokenCost || {}) {
+function renderTokenCostDetails(cost = latestSnapshot?.tokenCost || {}, summary = ledgerSummary(cost)) {
   const progress = cost.scanProgress || {};
   elements.fullCostScan.disabled = Boolean(progress.rebuilding);
-  elements.costScanProgress.textContent = progress.rebuilding ? t("costScanRunning", { pending: progress.pendingFiles, total: progress.totalFiles }) : progress.legacyStale ? t("costScanRecorded", {count: progress.legacyStale}) : t("costScanIdle", {count: cost.filesScanned || 0});
+  elements.costScanProgress.textContent = progress.rebuilding ? t("costScanRunning", { pending: progress.pendingFiles, total: progress.totalFiles })
+    : progress.legacyStale ? t("costScanRecorded", { count: progress.legacyStale }) : t("costScanIdle", { count: cost.filesScanned || 0 });
   elements.tokenCostTotal.textContent = formatApiEstimate(cost);
-  const models = Array.isArray(cost.models)
-    ? cost.models.filter(model => model?.model && model.model !== "unknown")
-    : [];
-  const modelCount = models.length;
-  elements.modelCostList.replaceChildren();
-
-  if (!cost.available || !modelCount) {
-    const empty = document.createElement("div");
-    empty.className = "cost-empty";
-    empty.textContent = t("modelCostEmpty");
-    elements.modelCostList.append(empty);
-    return;
-  }
-
-  models.forEach(model => {
-    const item = document.createElement("article");
-    item.className = "model-cost-item";
-    const heading = document.createElement("div");
-    heading.className = "model-cost-heading";
-    const modelName = document.createElement("strong");
-    modelName.textContent = model.model;
-    const provider = window.UsageLedgers.observedProvider(model.model);
-    if (provider) {
-      const badge = document.createElement("small"); badge.className = "chip model-provider-label";
-      badge.textContent = provider; modelName.append(badge);
-    }
-    const modelCost = document.createElement("span");
-    modelCost.textContent = model.priced
-      ? `≈${formatUsd(model.estimatedCostUsd)}`
-      : t(model.missingPriceComponents?.length ? "modelCostRateUnavailable" : model.pricingPending ? "modelCostPricingPending" : "modelCostUnpriced");
-    modelCost.classList.toggle("is-unpriced", !model.priced);
-    heading.append(modelName, modelCost);
-
-    const stats = document.createElement("div");
-    stats.className = "model-cost-stats";
-    appendModelCostStat(stats, t(model.accountCalibrated ? "modelCostCalibratedInput" : "modelCostInput"), formatTokenCount(model.inputTokens));
-    appendModelCostStat(
-      stats,
-      t("modelCostCached"),
-      formatTokenCount(model.cachedInputTokens)
-    );
-    appendModelCostStat(stats, t(model.accountCalibrated ? "modelCostCalibratedOutput" : "modelCostOutput"), formatTokenCount(model.outputTokens));
-    appendModelCostStat(stats, t("modelCostHitRate"), `${Number(model.cacheHitRate || 0).toFixed(1)}%`);
-    item.append(heading, stats);
-
-    const details = [];
-    if (model.pricing) {
-      details.push(t("modelCostRate", {
-        input: formatPrice(model.pricing.input),
-        cached: formatPrice(model.pricing.cachedInput),
-        output: formatPrice(model.pricing.output)
-      }));
-      if (["Anthropic", "OpenAI"].includes(model.pricing.vendor) && Number.isFinite(model.pricing.cacheWriteLong)) {
-        details.push(t("modelCostWriteRates", { shortTtl: model.pricing.vendor === "Anthropic" ? "5m" : "30m",
-          longTtl: model.pricing.vendor === "Anthropic" ? "1h" : "12h",
-          short: formatPrice(model.pricing.cacheWrite), long: formatPrice(model.pricing.cacheWriteLong) }));
-      }
-    }
-    if (details.length) {
-      const rate = document.createElement("div");
-      rate.className = "model-cost-rate";
-      rate.textContent = details.join("; ");
-      item.append(rate);
-    }
-    elements.modelCostList.append(item);
-  });
+  window.ModelExplorer.usage(summary, { t, tokens: formatTokenCount, usd: formatUsd, percent: formatPercent });
 }
 
 function renderTokenCost(cost = {}) {
-  if (!elements.tokenCostModal.hidden) renderTokenCostDetails(cost);
-  renderLedgers();
+  const summary = renderLedgers();
+  if (!elements.tokenCostModal.hidden) renderTokenCostDetails(cost, summary);
   syncWorkbench();
 }
 
-let manualLedger = { version: 1, defaults: { ...window.UsageLedgers.DEFAULTS }, entries: [] };
-let manualEditingId = null;
-let manualDialogTarget = null;
-let manualOperation = "create";
+let usageAttribution = {};
 let ledgerSignature = "";
+
+function ledgerSummary(cost = latestSnapshot?.tokenCost || {}) {
+  return window.UsageLedgers.summarizeLedgers(latestSnapshot?.tokenUsage, cost, usageAttribution);
+}
 
 function formatPercent(value) {
   return Number.isFinite(value) ? `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value)}%` : t("tokenUnavailable");
@@ -3005,28 +3080,26 @@ function setChip(node, text, tone = "") {
 
 // Both accounting bases render from one pure summary so overview and detail never disagree.
 function renderLedgers() {
-  const usage = latestSnapshot?.tokenUsage || {};
-  const cost = latestSnapshot?.tokenCost || {};
-  const summary = window.UsageLedgers.summarizeLedgers(usage, cost, manualLedger);
-  const signature = JSON.stringify([language, summary.official, summary.combined, summary.composition, summary.entries.map(entry => entry.estimatedCostUsd)]);
+  const summary = ledgerSummary();
+  const signature = JSON.stringify([language, summary.official, summary.combined, summary.composition, summary.observed]);
   if (signature === ledgerSignature) return summary;
   ledgerSignature = signature;
   const { official, combined } = summary;
   const tokens = value => Number.isFinite(value) ? formatTokenCount(value) : t("tokenUnavailable");
-  const officialState = !official.available ? "" : official.cached ? t("ledgerAccountCached") : t("ledgerAccount");
+  const officialState = !official.available ? "" : official.partial ? t("ledgerPartial") : official.cached ? t("ledgerAccountCached") : t("ledgerAccount");
   setChip(elements.ledgerOfficialChip, officialState, official.cached ? "warn" : "ok");
   setChip(elements.ledgerOfficialState, official.ratePerMillion === null && official.available ? t("ledgerNoRate") : officialState, official.cached || official.ratePerMillion === null ? "warn" : "ok");
   elements.lifetimeTokenValue.textContent = tokens(official.tokens);
   elements.ledgerOfficialTokens.textContent = tokens(official.tokens);
-  elements.ledgerOfficialCost.textContent = ledgerCost(official.costUsd, false);
-  elements.ledgerOfficialCostDetail.textContent = ledgerCost(official.costUsd, false);
+  elements.ledgerOfficialCost.textContent = ledgerCost(official.costUsd, official.partial);
+  elements.ledgerOfficialCostDetail.textContent = elements.ledgerOfficialCost.textContent;
   elements.ledgerOfficialRate.textContent = Number.isFinite(official.ratePerMillion)
     ? t("ledgerRateValue", { value: formatUsd(official.ratePerMillion) }) : t("tokenUnavailable");
   const days = Number.isFinite(official.workDays) ? t("workDays", { count: formatTokenCount(official.workDays) }) : t("tokenUnavailable");
   elements.totalWorkDaysValue.textContent = days;
   elements.ledgerOfficialDays.textContent = days;
   elements.ledgerOfficialDailyTokens.textContent = Number.isFinite(official.dailyTokens) ? formatTokenCount(Math.round(official.dailyTokens)) : t("tokenUnavailable");
-  elements.ledgerOfficialDailyCost.textContent = ledgerCost(official.dailyCostUsd, false);
+  elements.ledgerOfficialDailyCost.textContent = ledgerCost(official.dailyCostUsd, official.partial);
 
   const combinedState = combined.thirdParty.count ? t("ledgerThirdPartyModels", { count: combined.thirdParty.count })
     : combined.available ? t(combined.partial ? "ledgerPartial" : "ledgerComplete") : "";
@@ -3038,26 +3111,29 @@ function renderLedgers() {
   elements.ledgerCombinedCost.textContent = ledgerCost(combined.costUsd, combined.partial);
   elements.ledgerCombinedCostDetail.textContent = ledgerCost(combined.costUsd, combined.partial);
   elements.ledgerBaseTokens.textContent = tokens(combined.codex.tokens);
-  elements.ledgerBaseCost.textContent = ledgerCost(combined.codex.costUsd, false);
+  elements.ledgerBaseCost.textContent = ledgerCost(combined.codex.costUsd, official.partial);
   elements.ledgerAddonTokens.textContent = tokens(combined.thirdParty.tokens);
   elements.ledgerAddonCost.textContent = ledgerCost(combined.thirdParty.count ? combined.thirdParty.costUsd : 0, combined.thirdParty.unpriced > 0);
   elements.ledgerOfficialDaily.textContent = elements.ledgerOfficialDailyCost.textContent;
   elements.estimatedCostValue.textContent = elements.ledgerBaseCost.textContent;
-  elements.ledgerManualCost.textContent = elements.ledgerAddonCost.textContent;
+  elements.ledgerRelayCost.textContent = elements.ledgerAddonCost.textContent;
   const share = combined.tokens ? combined.thirdParty.tokens / combined.tokens * 100 : 0;
-  elements.ledgerSplitBar.style.setProperty("--manual-share", `${share}%`);
+  elements.ledgerSplitBar.style.setProperty("--relay-share", `${share}%`);
   elements.ledgerCodexShare.textContent = tokens(combined.codex.tokens);
-  elements.ledgerManualShare.textContent = tokens(combined.thirdParty.tokens);
+  elements.ledgerRelayShare.textContent = tokens(combined.thirdParty.tokens);
 
   renderComposition(summary.composition);
-  renderManualTable(summary);
+  window.ModelExplorer.providers(summary, { t, tokens: formatTokenCount, usd: formatUsd });
   return summary;
 }
 
 function compositionStatus(row) {
   if (Number.isFinite(row.costUsd)) return `${row.partial ? "≥" : row.estimated ? "≈" : ""}${formatUsd(row.costUsd)}`;
-  if (row.kind === "manual") return t("manualUnpriced");
   return t(row.status === "rate" ? "modelCostRateUnavailable" : row.status === "pending" ? "modelCostPricingPending" : "modelCostUnpriced");
+}
+
+function providerLabel(entry) {
+  return entry.route ? window.ModelExplorer.sourceLabel(entry.route, t) : entry.group;
 }
 
 function renderComposition(rows) {
@@ -3097,13 +3173,18 @@ function renderComposition(rows) {
   displayed.forEach(row => {
     const item = document.createElement("button");
     item.type = "button"; item.className = "overview-model-row";
-    item.dataset.route = "usage"; item.dataset.tab = ["manual", "mixed", "third-party"].includes(row.kind) ? "ledger" : "cost";
+    item.dataset.route = "usage"; item.dataset.tab = "cost";
+    item.dataset.modelQuery = row.kind === "other" || row.key === "codex:unknown" ? "" : row.label;
+    if (row.sources?.length) {
+      item.title = row.sources.map(source => providerLabel(source) + ": " + formatTokenCount(source.tokens) + " Token (" + compositionStatus(source) + ")").join("\n");
+    }
     const pricedIndex = priced.indexOf(row);
     item.dataset.series = pricedIndex >= 0 && pricedIndex < 6 ? String(pricedIndex) : "none";
     const swatch = document.createElement("i"); swatch.className = "swatch"; swatch.setAttribute("aria-hidden", "true");
     const name = document.createElement("span"); name.className = "model-name";
     const strong = document.createElement("strong"); strong.textContent = row.label;
-    const group = document.createElement("small"); group.textContent = row.group;
+    const group = document.createElement("small");
+    group.textContent = row.sources ? [...new Set(row.sources.map(providerLabel))].join(" / ") : row.group;
     name.append(strong, group);
     const share = document.createElement("small");
     share.className = "composition-share";
@@ -3115,323 +3196,6 @@ function renderComposition(rows) {
     item.append(swatch, name, value, share);
     list.append(item);
   });
-}
-
-function iconButton(icon, label, dataset) {
-  const button = document.createElement("button");
-  button.type = "button"; button.className = "icon-button ghost";
-  button.title = label; button.setAttribute("aria-label", label);
-  Object.assign(button.dataset, dataset);
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true");
-  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", `#icon-${icon}`);
-  svg.append(use); button.append(svg);
-  return button;
-}
-
-function manualProviders(observed = null) {
-  const providers = window.ManualUsage.groupManualUsage(manualLedger);
-  for (const entry of observed || []) {
-    const key = window.ManualUsage.nameKey(entry.provider);
-    let provider = providers.find(item => item.key === key);
-    if (!provider) { provider = { key, provider: entry.provider, models: [] }; providers.push(provider); }
-    const modelKey = window.ManualUsage.identity(entry.provider, entry.model);
-    const existing = provider.models.find(item => item.key === modelKey);
-    if (existing) {
-      for (const field of ["inputTokens", "cachedInputTokens", "outputTokens", "totalTokens"]) existing[field] += entry[field];
-      existing.estimatedCostUsd = existing.estimatedCostUsd === null && entry.estimatedCostUsd === null ? null
-        : Math.round(((existing.estimatedCostUsd || 0) + (entry.estimatedCostUsd || 0)) * 1e6) / 1e6;
-      existing.partial ||= entry.partial; existing.priced &&= entry.priced;
-      existing.hasObserved = true; existing.costEstimated = true;
-    } else provider.models.push({ ...entry, key: modelKey, hasObserved: true });
-  }
-  if (observed) for (const provider of providers) {
-    provider.totalTokens = provider.models.reduce((value, model) => value + model.totalTokens, 0);
-    provider.estimatedCostUsd = provider.models.some(model => model.estimatedCostUsd !== null)
-      ? Math.round(provider.models.reduce((value, model) => value + (model.estimatedCostUsd || 0), 0) * 1e6) / 1e6 : null;
-    provider.partial = provider.models.some(model => model.partial);
-  }
-  return providers;
-}
-
-function observedManualModel(provider = elements.manualProvider.value, model = elements.manualModel.value) {
-  const key = window.ManualUsage.identity(provider, model);
-  return window.UsageLedgers.observedEntries(latestSnapshot?.tokenCost).find(entry => window.ManualUsage.identity(entry.provider, entry.model) === key) || null;
-}
-
-function findManualModel(id) {
-  return manualProviders().flatMap(provider => provider.models).find(model => model.entries.some(entry => entry.id === id)) || null;
-}
-
-function manualModelAmount(model) {
-  return model.estimatedCostUsd === null ? t("manualUnpriced")
-      : `${model.partial ? "≥" : model.estimated || model.cacheEstimated || model.costEstimated ? "≈" : ""}${formatUsd(model.estimatedCostUsd)}`;
-}
-
-function renderManualTable(summary) {
-  const body = elements.manualTableBody, providers = manualProviders(summary.observed);
-  body.replaceChildren();
-  elements.manualCount.textContent = t("manualGroupCount", { providers: providers.length, models: providers.reduce((count, provider) => count + provider.models.length, 0) });
-  elements.manualEmpty.hidden = providers.length > 0;
-  body.closest(".table-scroll").hidden = !providers.length;
-  if (document.activeElement !== elements.manualDefaultInputShare) elements.manualDefaultInputShare.value = String(summary.defaults.inputShare);
-  if (document.activeElement !== elements.manualDefaultHitRate) elements.manualDefaultHitRate.value = String(summary.defaults.cacheHitRate);
-  elements.manualUseMeasured.disabled = !summary.measuredDefaults;
-  for (const provider of providers) {
-    const heading = document.createElement("tr"); heading.className = "manual-provider-row";
-    const cell = document.createElement("td"); cell.colSpan = 7;
-    const head = document.createElement("div"); head.className = "manual-provider-head";
-    const name = document.createElement("span"); name.className = "manual-provider-name";
-    const title = document.createElement("strong"); title.textContent = provider.provider;
-    const count = document.createElement("small"); count.textContent = t("manualProviderModels", { count: provider.models.length });
-    name.append(title, count);
-    const total = document.createElement("span"); total.className = "manual-provider-total";
-    total.textContent = `${formatTokenCount(provider.totalTokens)} Token · ${ledgerCost(provider.estimatedCostUsd, provider.partial)}`;
-    const add = document.createElement("button"); add.type = "button"; add.className = "glass-button";
-    add.textContent = t("manualAddModel"); add.dataset.manualProviderAdd = provider.provider;
-    head.append(name, total, add); cell.append(head); heading.append(cell); body.append(heading);
-    for (const entry of provider.models) {
-      const row = document.createElement("tr"), model = document.createElement("td"); model.textContent = entry.model; row.append(model);
-      const modeCell = document.createElement("td"), mode = document.createElement("span"); mode.className = "chip";
-      mode.dataset.tone = entry.estimated || entry.cacheEstimated ? "warn" : "ok";
-      mode.textContent = t(entry.hasObserved ? entry.readOnly ? "manualLocalUsage" : "manualMixedUsage"
-        : entry.estimated ? "manualModeEstimate" : "manualModeExact"); modeCell.append(mode); row.append(modeCell);
-      for (const [value, estimated] of [[entry.inputTokens, entry.estimated], [entry.cachedInputTokens, entry.cacheEstimated], [entry.outputTokens, entry.estimated]]) {
-        const td = document.createElement("td"); td.className = "num";
-        td.textContent = `${estimated ? "≈" : ""}${formatTokenCount(value)}`; row.append(td);
-      }
-      const amount = document.createElement("td"); amount.className = "num"; amount.textContent = manualModelAmount(entry);
-      amount.classList.toggle("is-unpriced", entry.partial);
-      if (entry.cachedPriceAssumed) amount.title = t("manualCacheAssumed");
-      const actions = document.createElement("td"); actions.className = "actions";
-      if (entry.readOnly) actions.append(iconButton("chevron", t("openCostDetails"), { route: "usage", tab: "cost" }));
-      else actions.append(iconButton("plus", t(entry.hasObserved ? "manualIncrementPart" : "manualIncrement"), { manualIncrement: entry.id }),
-        iconButton("pencil", t(entry.hasObserved ? "manualReplacePart" : "manualReplace"), { manualEdit: entry.id }), iconButton("trash", t("manualDelete"), { manualRemove: entry.id }));
-      row.append(amount, actions); body.append(row);
-    }
-  }
-}
-
-function manualErrorKey(error) {
-  const text = String(error?.message || error);
-  return text.includes("MANUAL_CONFLICT") ? "manualConflict" : text.includes("MANUAL_DUPLICATE") ? "manualDuplicate"
-    : text.includes("MANUAL_LIMIT") ? "manualLimit" : text.includes("MANUAL_INVALID") ? "manualInvalid" : "manualSaveFailed";
-}
-
-async function persistManualChange(change) {
-  elements.manualLedgerError.hidden = true;
-  const saved = await window.codexMonitor.changeManualUsage(change);
-  manualLedger = window.UsageLedgers.normalizeManualLedger(saved);
-  ledgerSignature = ""; renderLedgers();
-  return manualLedger;
-}
-
-function manualMode() {
-  return elements.manualForm.querySelector('input[name="manualMode"]:checked')?.value === "estimate" ? "estimate" : "exact";
-}
-
-function readManualForm() {
-  return {
-    provider: elements.manualProvider.value, model: elements.manualModel.value, mode: manualMode(),
-    inputTokens: elements.manualInput.value, cachedInputTokens: elements.manualCached.value, outputTokens: elements.manualOutput.value,
-    cacheWriteInputTokens: elements.manualWrite.value, cacheWritePrice: elements.manualWritePrice.value,
-    totalTokens: elements.manualTotal.value, inputShare: elements.manualShare.value, cacheHitRate: elements.manualHit.value,
-    inputPrice: elements.manualInputPrice.value, cachedPrice: elements.manualCachedPrice.value, outputPrice: elements.manualOutputPrice.value,
-    requestCount: elements.manualRequests.value
-  };
-}
-
-function manualChange() {
-  return { action: manualDialogTarget ? manualOperation : "create", targetId: manualDialogTarget?.id,
-    revision: manualDialogTarget?.revision, entry: readManualForm() };
-}
-
-function syncManualMode() {
-  const mode = manualMode();
-  elements.manualForm.querySelectorAll("[data-manual-mode]").forEach(node => { node.hidden = node.dataset.manualMode !== mode; });
-  elements.manualShare.placeholder = String(manualLedger.defaults.inputShare);
-  elements.manualHit.placeholder = String(manualLedger.defaults.cacheHitRate);
-  renderManualPreview();
-}
-
-function configureManualUpdate() {
-  const target = manualDialogTarget;
-  const observed = observedManualModel(target?.provider, target?.model);
-  elements.manualUpdateControls.hidden = !target;
-  elements.manualCurrent.hidden = !target && !observed;
-  if (target) {
-    elements.manualForm.querySelector(`input[name="manualUpdate"][value="${manualOperation}"]`).checked = true;
-    elements.manualCurrent.textContent = t(observed ? "manualCurrentPart" : "manualCurrent", { tokens: formatTokenCount(target.totalTokens), cost: manualModelAmount(target) });
-  } else if (observed) elements.manualCurrent.textContent = t("manualObservedCurrent", { tokens: formatTokenCount(observed.totalTokens), cost: manualModelAmount(observed) });
-  elements.manualProvider.readOnly = Boolean(manualEditingId && manualOperation === "increment");
-  elements.manualModel.readOnly = elements.manualProvider.readOnly;
-  if (elements.manualProvider.readOnly && target) {
-    elements.manualProvider.value = target.provider; elements.manualModel.value = target.model;
-  }
-  elements.manualModalTitle.textContent = t(target ? manualOperation === "increment" ? observed ? "manualIncrementPart" : "manualIncrement"
-    : observed ? "manualReplacePart" : "manualReplace" : "manualAddModel");
-  elements.manualSave.textContent = t(target ? manualOperation === "increment" ? "manualIncrement" : "manualReplace" : "manualSave");
-  elements.manualDelete.hidden = !target;
-}
-
-function fillManualValues(target, operation) {
-  const entry = target?.draft;
-  const value = field => entry?.[field] === null || entry?.[field] === undefined ? "" : String(entry[field]);
-  const increment = operation === "increment";
-  elements.manualForm.querySelector(`input[name="manualMode"][value="${entry?.mode === "estimate" ? "estimate" : "exact"}"]`).checked = true;
-  elements.manualInput.value = increment || !target ? "" : String(target.inputTokens);
-  elements.manualCached.value = increment || !target || target.cacheEstimated ? "" : String(target.cachedInputTokens);
-  elements.manualWrite.value = increment ? "" : value("cacheWriteInputTokens");
-  elements.manualWritePrice.value = value("cacheWritePrice");
-  elements.manualOutput.value = increment || !target ? "" : String(target.outputTokens);
-  elements.manualTotal.value = increment || !target ? "" : String(target.totalTokens);
-  elements.manualShare.value = value("inputShare"); elements.manualHit.value = value("cacheHitRate");
-  elements.manualRequests.value = increment ? "" : value("requestCount");
-  elements.manualInputPrice.value = value("inputPrice"); elements.manualCachedPrice.value = value("cachedPrice"); elements.manualOutputPrice.value = value("outputPrice");
-}
-
-function syncManualTarget() {
-  if (!manualEditingId) {
-    const key = window.ManualUsage.identity(elements.manualProvider.value, elements.manualModel.value);
-    const target = manualProviders().flatMap(provider => provider.models).find(model => model.key === key) || null;
-    if (target?.key !== manualDialogTarget?.key) {
-      manualDialogTarget = target; manualOperation = target ? "increment" : "create";
-      if (target) {
-        for (const [node, field] of [[elements.manualInputPrice, "inputPrice"], [elements.manualCachedPrice, "cachedPrice"], [elements.manualOutputPrice, "outputPrice"]]) {
-          if (!node.value.trim() && target.draft[field] !== null) node.value = String(target.draft[field]);
-        }
-      }
-    }
-  }
-  configureManualUpdate();
-}
-
-function renderManualPreview() {
-  const entry = window.UsageLedgers.normalizeEntry(readManualForm());
-  if (!entry) { elements.manualPreview.textContent = ""; return; }
-  try {
-    const next = window.ManualUsage.applyManualUsageChange(manualLedger, manualChange(), { id: "m-preview-operation" });
-    const target = window.ManualUsage.groupManualUsage(next).flatMap(provider => provider.models)
-      .find(model => model.key === window.ManualUsage.identity(entry.provider, entry.model));
-    if (!target) { elements.manualPreview.textContent = ""; return; }
-    const after = t(observedManualModel() ? "manualAfterPart" : "manualAfter", { tokens: formatTokenCount(target.totalTokens), cost: manualModelAmount(target) });
-    if (manualDialogTarget && manualOperation === "increment") {
-      const delta = window.UsageLedgers.resolveEntry(entry, manualLedger.defaults);
-      elements.manualPreview.textContent = t("manualDelta", { tokens: formatTokenCount(delta.totalTokens), cost: manualModelAmount({ ...delta, partial: !delta.priced }) }) + "\n" + after;
-    } else elements.manualPreview.textContent = after;
-  } catch { elements.manualPreview.textContent = ""; }
-}
-
-function fillCatalogPrice() {
-  if (manualDialogTarget) return;
-  const name = elements.manualModel.value.trim().toLowerCase();
-  const price = window.Workbench.pricing?.models?.find(item => item.model.toLowerCase() === name);
-  if (!price) return;
-  if (!elements.manualProvider.value.trim()) elements.manualProvider.value = price.vendor || "";
-  for (const [node, value] of [[elements.manualInputPrice, price.input], [elements.manualCachedPrice, price.cachedInput], [elements.manualOutputPrice, price.output]]) {
-    if (!node.value.trim() && Number.isFinite(value)) node.value = String(value);
-  }
-  syncManualTarget(); renderManualPreview();
-}
-
-function fillManualDatalists() {
-  const models = window.Workbench.pricing?.models || [];
-  const key = window.ManualUsage.nameKey(elements.manualProvider.value);
-  const saved = manualLedger.entries.filter(entry => window.ManualUsage.nameKey(entry.provider) === key);
-  window.ManualCombobox.attach(elements.manualProvider, t).update([...manualLedger.entries.map(entry => entry.provider), ...models.map(item => item.vendor).filter(Boolean)]);
-  window.ManualCombobox.attach(elements.manualModel, t).update([...saved.map(entry => entry.model), ...models.map(item => item.model)]);
-}
-
-function openManualDialog(id = null, operation = "replace", provider = "") {
-  manualEditingId = id;
-  manualDialogTarget = id ? findManualModel(id) : null;
-  manualOperation = manualDialogTarget ? operation : "create";
-  elements.manualProvider.value = manualDialogTarget?.provider || provider;
-  elements.manualModel.value = manualDialogTarget?.model || "";
-  fillManualValues(manualDialogTarget, manualOperation);
-  elements.manualError.hidden = true;
-  configureManualUpdate(); fillManualDatalists(); syncManualMode();
-  openSecondaryModal(elements.manualModal, manualDialogTarget ? manualMode() === "estimate" ? elements.manualTotal : elements.manualInput : provider ? elements.manualModel : elements.manualProvider);
-}
-
-function closeManualDialog() {
-  window.ManualCombobox?.closeAll();
-  closeSecondaryModal(elements.manualModal, elements.manualAdd, { onHidden: () => { manualEditingId = null; manualDialogTarget = null; manualOperation = "create"; } });
-}
-
-async function showManualFailure(error, inDialog = true) {
-  const node = inDialog ? elements.manualError : elements.manualLedgerError;
-  node.textContent = t(manualErrorKey(error)); node.hidden = false;
-  if (manualErrorKey(error) === "manualConflict") {
-    try { manualLedger = window.UsageLedgers.normalizeManualLedger(await window.codexMonitor.readManualUsage()); ledgerSignature = ""; renderLedgers(); } catch {}
-  }
-}
-
-async function submitManualDialog(event) {
-  event.preventDefault();
-  syncManualTarget();
-  const change = manualChange();
-  try { window.ManualUsage.applyManualUsageChange(manualLedger, change, { id: "m-preview-operation" }); }
-  catch (error) { await showManualFailure(error); return; }
-  if (elements.manualSave.disabled) return;
-  elements.manualSave.disabled = true;
-  try { await persistManualChange(change); closeManualDialog(); }
-  catch (error) { await showManualFailure(error); }
-  finally { elements.manualSave.disabled = false; }
-}
-
-async function removeManualEntry(id, inDialog = false) {
-  const target = inDialog ? manualDialogTarget : findManualModel(id);
-  if (!target || !window.confirm(t(observedManualModel(target.provider, target.model) ? "manualDeletePartConfirm" : "manualDeleteConfirm"))) return;
-  try { await persistManualChange({ action: "remove", targetId: target.id, revision: target.revision }); if (inDialog) closeManualDialog(); }
-  catch (error) { await showManualFailure(error, inDialog); }
-}
-
-async function saveManualDefaults(defaults) {
-  try { await persistManualChange({ action: "defaults", defaults }); }
-  catch (error) { await showManualFailure(error, false); ledgerSignature = ""; renderLedgers(); }
-}
-
-function initializeManualLedger() {
-  elements.manualAdd.addEventListener("click", () => openManualDialog());
-  elements.manualTableBody.addEventListener("click", event => {
-    const add = event.target.closest("[data-manual-provider-add]");
-    if (add) { openManualDialog(null, "create", add.dataset.manualProviderAdd); return; }
-    const increment = event.target.closest("[data-manual-increment]");
-    if (increment) { openManualDialog(increment.dataset.manualIncrement, "increment"); return; }
-    const edit = event.target.closest("[data-manual-edit]");
-    if (edit) { openManualDialog(edit.dataset.manualEdit, "replace"); return; }
-    const remove = event.target.closest("[data-manual-remove]");
-    if (remove) removeManualEntry(remove.dataset.manualRemove);
-  });
-  elements.manualForm.addEventListener("submit", submitManualDialog);
-  elements.manualForm.addEventListener("input", event => {
-    elements.manualError.hidden = true;
-    if (event.target.name === "manualUpdate") {
-      manualOperation = event.target.value;
-      fillManualValues(manualDialogTarget, manualOperation); configureManualUpdate(); syncManualMode(); return;
-    }
-    if (event.target === elements.manualProvider || event.target === elements.manualModel) {
-      syncManualTarget();
-      if (event.target === elements.manualProvider) fillManualDatalists();
-    }
-    if (event.target.name === "manualMode") syncManualMode(); else renderManualPreview();
-  });
-  elements.manualModel.addEventListener("change", () => { syncManualTarget(); fillCatalogPrice(); });
-  elements.manualCancel.addEventListener("click", closeManualDialog);
-  elements.manualClose.addEventListener("click", closeManualDialog);
-  elements.manualDelete.addEventListener("click", () => removeManualEntry(manualDialogTarget?.id, true));
-  for (const [node, key] of [[elements.manualDefaultInputShare, "inputShare"], [elements.manualDefaultHitRate, "cacheHitRate"]]) {
-    node.addEventListener("change", () => saveManualDefaults({ [key]: node.value }));
-  }
-  elements.manualUseMeasured.addEventListener("click", () => {
-    const measured = window.UsageLedgers.summarizeLedgers(latestSnapshot?.tokenUsage, latestSnapshot?.tokenCost, manualLedger).measuredDefaults;
-    if (measured) saveManualDefaults(measured);
-  });
-  window.codexMonitor.readManualUsage?.().then(value => {
-    manualLedger = window.UsageLedgers.normalizeManualLedger(value); ledgerSignature = ""; renderLedgers();
-  }).catch(error => showManualFailure(error, false));
 }
 
 function openTokenCost(event) {
@@ -3448,9 +3212,9 @@ function closeTokenCost() {
   );
 }
 
-function setTaskSpeedLabel(node, tier, price = false) {
+function setTaskSpeedLabel(node, tier, price = false, multiplier = null) {
   const boosted = tier === "Fast" || tier === "UltraFast";
-  const text = price ? t("taskPriceFactor", { n: tier === "UltraFast" ? 6 : 2 }) : tier || "—";
+  const text = price ? t("taskPriceFactor", { n: Number((multiplier ?? window.OfficialPricing.tierMultiplier(null, tier)).toFixed(3)) }) : tier || "—";
   if (price) node.hidden = !boosted;
   if (node.dataset.speed === tier && boosted && node.firstElementChild?.textContent === text) return;
   node.replaceChildren();
@@ -3637,6 +3401,9 @@ function renderStatScopeDialog() {
   };
   const messageKey = {
     "token-daily-cost": "statScopeTokenDailyCost",
+    "token-cost": "statScopeModelCost",
+    "task-outcome": "statScopeTaskOutcomes",
+    "task-rate": "historyCostRateHint",
     "token-local": latestSnapshot?.tokenUsage?.scope === "local" ? "statScopeTokenLocal" : "statScopeTokenAccount",
     "task-running": activeTasksAvailable
       ? "statScopeTaskRunning"
@@ -3704,7 +3471,7 @@ function getTaskAggregateStats() {
     outcomeTotal
   );
   return {
-    running: activeTasks.length,
+    running: activeTasks.filter(task => !task.awaitingEvidence).length,
     pending: pendingTasks.length,
     longestElapsedSeconds: getDisplayedLongestTaskSeconds(),
     highestEstimatedCostUsd: getDisplayedHighestTaskCost(),
@@ -3763,12 +3530,7 @@ function renderActiveTaskRecords() {
 function renderActiveTaskClock() {
   renderActiveTaskRecords();
   if (!activeTasksAvailable || !activeTasks.length) return;
-  const boardTask = activeTasks.find(task => task.id === latestPerformanceTask?.id && task.startedAt === latestPerformanceTask?.startedAt);
-  if (boardTask?.telemetry && !boardTask.telemetry.partial && Number.isFinite(boardTask.telemetry.outputTokens)) {
-    const elapsed = Math.max(0, Date.now() / 1000 - boardTask.startedAt);
-    elements.latestTaskAverage.textContent = elapsed > 0
-      ? new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US", { maximumFractionDigits: 1 }).format(boardTask.telemetry.outputTokens / elapsed) : "—";
-  }
+  // Text rates belong to the measured message intervals, not this wall clock.
   elements.activeTaskList.querySelectorAll("[data-task-elapsed-index]").forEach(node => {
     const task = activeTasks[Number(node.dataset.taskElapsedIndex)];
     if (task) node.textContent = formatTaskDuration(getTaskElapsedSeconds(task));
@@ -3827,7 +3589,8 @@ function renderActiveTaskPreview() {
 
     const model = document.createElement("span");
     model.className = "active-task-preview-model";
-    const modelNames = pending ? [t(pendingTaskStatusKey(task))] : getActiveTaskModelNames(task).slice(0, 2);
+    const modelNames = task.awaitingEvidence ? [t("taskAwaitingEvidence")] :
+      pending ? [t(pendingTaskStatusKey(task))] : task.waitingForInput ? [t("taskWaitingForInput")] : getActiveTaskModelNames(task).slice(0, 2);
     for (const name of modelNames) {
       const label = document.createElement("span");
       label.textContent = name;
@@ -3853,10 +3616,12 @@ function renderActiveTaskPreview() {
 }
 
 function taskVisible(task, pending) {
+  const { tab } = window.Workbench.current;
+  if ((tab === "pending" && !pending) || (tab === "running" && pending)) return false;
   const query = elements.taskSearch.value.trim().toLowerCase();
   if (query && !(String(task.projectName || "") + " " + getActiveTaskModelNames(task).join(" ")).toLowerCase().includes(query)) return false;
   const filter = elements.taskFilter.value;
-  return filter === "all" || (filter === "running" && !pending) || (filter === "pending" && pending) ||
+  return filter === "all" ||
     (filter === "goal" && Boolean(task.goalStatus)) || (filter === "subagent" && task.taskKind === "subagent");
 }
 
@@ -3874,9 +3639,20 @@ function appendTaskContext(item, task, pending = false) {
   const kind = document.createElement("span");
   kind.className = "task-kind";
   kind.textContent = t(task.isGoalSummary ? "taskKindGoal" : task.taskKind === "subagent" ? "taskKindSubagent" : "taskConversation");
+  const at = pending ? task.endedAt || task.completedAt / 1000 : task.startedAt;
   const identity = document.createElement("small");
-  identity.textContent = t("taskIdentity", { id: task.id?.slice(0, 8) || "—", time: formatDate(pending ? task.endedAt || task.completedAt / 1000 : task.startedAt, true) });
-  meta.append(kind, identity);
+  identity.title = t("taskIdentity", { id: task.id?.slice(0, 8) || "—", time: formatDate(at, true) });
+  meta.append(kind);
+  if (item === elements.taskDetailContent) {
+    identity.textContent = identity.title;
+  } else {
+    for (const name of getActiveTaskModelNames(task)) {
+      const model = document.createElement("span");
+      model.className = "task-context-model"; model.textContent = name; meta.append(model);
+    }
+    identity.textContent = formatDate(at, false, true);
+  }
+  meta.append(identity);
   item.append(meta);
   if (task.goalStatus && (task.isGoalSummary || item === elements.taskDetailContent)) {
     const goal = document.createElement("small");
@@ -3901,7 +3677,9 @@ function confirmAllCompletedTasks() {
   renderActiveTaskDetails();
 }
 
-let monitorUpdateState = null;
+const updateCenter = window.createUpdateCenter({
+  t, language: () => language, open: openSecondaryModal, close: closeSecondaryModal, bridge: window.codexMonitor
+});
 let accountProfile = null;
 let notificationState = { revision: -1, items: [], unread: 0 };
 const noticeTypes = {
@@ -3921,7 +3699,7 @@ function renderAccountProfile(value = accountProfile) {
   elements.accountEmail.textContent = email || t('accountUnavailable');
   elements.accountInitial.textContent = email ? Array.from(email)[0].toLocaleUpperCase() : '◎';
   elements.accountPicture.disabled = !email;
-  elements.accountPicture.title = email ? email + ' · ' + t('accountPictureSync') : t('accountUnavailable');
+  elements.accountPicture.title = email ? email + '\n' + t('accountPictureSync') : t('accountUnavailable');
   elements.accountImage.hidden = !image;
   elements.accountInitial.hidden = !!image;
   if (image && elements.accountImage.getAttribute('src') !== image) elements.accountImage.src = image;
@@ -3934,15 +3712,15 @@ function noticeDetail(item) {
   if (item.targetAt) return t('noticeTarget', { time: formatDate(item.targetAt / 1000) });
   if (item.kind !== 'probability') return '';
   return [24, 48].filter(hours => item['to' + hours] > item['from' + hours]).map(hours =>
-    t('noticeProbabilityWindow', { hours, from: item['from' + hours], to: item['to' + hours] })).join(' · ');
+    t('noticeProbabilityWindow', { hours, from: item['from' + hours], to: item['to' + hours] })).join('\n');
 }
 
 function renderNotifications(state = notificationState) {
   if (!state || state.revision < notificationState.revision) return;
   notificationState = state;
   const unread = t('noticeUnread', { count: state.unread });
-  elements.notificationsButton.setAttribute('aria-label', t('notificationsTitle') + ' · ' + unread);
-  elements.notificationsButton.title = t('notificationsTitle') + ' · ' + unread;
+  elements.notificationsButton.setAttribute('aria-label', t('notificationsTitle') + ': ' + unread);
+  elements.notificationsButton.title = t('notificationsTitle') + ': ' + unread;
   elements.notificationsBadge.hidden = !state.unread;
   elements.notificationsBadge.textContent = state.unread > 99 ? '99+' : String(state.unread);
   elements.notificationsSummary.textContent = unread;
@@ -4006,21 +3784,13 @@ function initializeNotifications() {
     closeNotifications(() => {
       const [, , page, tab] = noticeTypes[item.kind];
       window.Workbench.navigate(page, tab);
-      if (item.kind === 'monitorAvailable') elements.monitorUpdateStatus.scrollIntoView({ block: 'center' });
+      if (item.kind === 'monitorAvailable') {
+        elements.monitorUpdateStatus.scrollIntoView({ block: 'center' });
+        queueMicrotask(updateCenter.show);
+      }
     });
   });
 }
-function renderMonitorUpdate(state = monitorUpdateState) {
-  monitorUpdateState = state;
-  if (!state) return;
-  const key = { available: state.downloadFailed ? "monitorDownloadFailed" : "monitorUpdateAvailable", checking: "monitorUpdateChecking", downloading: "monitorUpdateDownloading", ready: "monitorUpdateReady", error: "monitorUpdateError", development: "monitorUpdateDevelopment" }[state.status] || "monitorUpdateIdle";
-  elements.monitorUpdateStatus.textContent = t(key, { version: state.version || state.currentVersion, percent: state.percent });
-  elements.monitorUpdateStatus.dataset.state = state.status;
-  elements.monitorUpdateDownload.hidden = state.status !== "available";
-  elements.monitorUpdateInstall.hidden = state.status !== "ready";
-  elements.monitorUpdateCheck.disabled = ["checking", "downloading", "ready", "development"].includes(state.status);
-}
-
 function createTaskModelRows(task) {
   const list = document.createElement("div");
   list.className = "task-model-table";
@@ -4048,20 +3818,26 @@ function createTaskTreeCard(task, running, handoff) {
   item.classList.toggle("task-agent-card", agent);
   const heading = document.createElement("div"); heading.className = "active-task-item-heading";
   const project = document.createElement("strong");
-  project.textContent = agent ? t("taskKindSubagent") + " · " + (task.id?.slice(-8) || "—") : task.projectName || t("activeTaskProjectFallback");
+  project.textContent = agent ? t("taskKindSubagent") + " #" + (task.id?.slice(-8) || "—") : task.projectName || t("activeTaskProjectFallback");
   project.title = task.projectName || "";
-  const status = document.createElement("span"); status.textContent = t(running ? "activeTaskRunningStatus" : pendingTaskStatusKey(task));
+  const status = document.createElement("span");
+  item.classList.toggle("is-waiting", running && Boolean(task.waitingForInput));
+  status.textContent = t(task.awaitingEvidence ? "taskAwaitingEvidence" : !running ? pendingTaskStatusKey(task) :
+    task.waitingForInput ? "taskWaitingForInput" : "activeTaskRunningStatus");
   heading.append(project, status); appendTaskSpeed(heading, task.telemetry); item.append(heading);
   if (!agent) appendTaskContext(item, task, !running);
   const stats = document.createElement("div"); stats.className = "active-task-item-stats";
   appendActiveTaskStat(stats, t("activeTaskTimeLabel"), formatTaskDuration(running ? getTaskElapsedSeconds(task) : task.elapsedSeconds),
     running ? activeTasks.indexOf(task) : null);
   appendActiveTaskStat(stats, t("activeTaskCostLabel"), formatActiveTaskCost(task)).dataset.costSpeed = task.telemetry?.serviceTier || "";
+  if (!agent && !task.isGoalSummary) {
+    appendActiveTaskStat(stats, t("taskTotalTokens"), formatTaskTokens(task.telemetry?.totalTokens, task.telemetry?.partial));
+    appendActiveTaskStat(stats, t("taskReasoningTokens"), formatReasoningTokens(task.telemetry));
+  }
   item.append(stats);
-  if (!agent) item.append(createTaskModelRows(task));
   if (task.hasUnpricedModels || task.partial) {
     const note = document.createElement("small"); note.className = "active-task-note";
-    note.textContent = [task.hasUnpricedModels && t("activeTaskUnpriced"), task.partial && t("activeTaskPartialCost")].filter(Boolean).join(" · ");
+    note.textContent = [task.hasUnpricedModels && t("activeTaskUnpriced"), task.partial && t("activeTaskPartialCost")].filter(Boolean).join(language === "zh" ? "，" : ", ");
     item.append(note);
   }
   const details = document.createElement("button"); details.type = "button"; details.className = "text-button";
@@ -4078,12 +3854,18 @@ function createTaskTreeCard(task, running, handoff) {
       button.dataset.pendingTaskAction = action; button.dataset.pendingTaskIndex = String(pendingTasks.indexOf(task));
       button.dataset.pendingTaskId = activeTaskIdentity(task); button.textContent = t(label); actions.append(button);
     }
-    item.append(actions);
+    controls.append(actions);
   }
   return item;
 }
 
 function renderActiveTaskDetails() {
+  const tab = window.Workbench.current.tab;
+  elements.confirmAllTasks.hidden = tab === "running";
+  if (tab === "statistics") {
+    renderActiveTaskRecords();
+    return;
+  }
   const previousScroll = elements.activeTaskList.scrollTop;
   const pageScroll = document.getElementById("workspaceContent").scrollTop;
   const focusedDetail = elements.activeTaskList.contains(document.activeElement) ? document.activeElement.dataset.taskDetailId : null;
@@ -4151,12 +3933,12 @@ function renderActiveTaskDetails() {
     if (row.missingId) {
       if (!children.length) return null;
       const group = document.createElement("div"); group.className = "task-tree-branch";
-      const heading = document.createElement("small"); heading.textContent = t("taskParentConversation") + " · " + row.missingId.slice(0,8);
+      const heading = document.createElement("small"); heading.textContent = t("taskParentConversation") + " #" + row.missingId.slice(0,8);
       const list = document.createElement("div"); list.className = "task-tree-children"; list.append(...children);
       group.append(heading,list); return group;
     }
     const running = activeTasks.includes(task), handoff = pendingTasks.includes(task);
-    if (!children.length && (!taskVisible(task, !running) || (elements.taskFilter.value === "pending" && !handoff))) return null;
+    if (!children.length && (!taskVisible(task, !running) || (tab === "pending" && !handoff))) return null;
     const item = createTaskTreeCard(task, running, handoff);
     if (!children.length) return item;
     const wrap = document.createElement("div"); wrap.className = "task-tree-branch";
@@ -4169,7 +3951,7 @@ function renderActiveTaskDetails() {
     const finished = summary && branch(summary);
     const query = elements.taskSearch.value.trim().toLowerCase();
     const matches = !query || String(goal.projectName || "").toLowerCase().includes(query);
-    if (!entries.length && !finished && !(goal.goalStatus === "active" && matches && ["all","goal","running"].includes(elements.taskFilter.value))) continue;
+    if (!entries.length && !finished && !(tab !== "pending" && goal.goalStatus === "active" && matches && ["all","goal"].includes(elements.taskFilter.value))) continue;
     const section = document.createElement("section"); section.className = "task-tree-group";
     const heading = document.createElement("div"); heading.className = "task-tree-heading";
     const title = document.createElement("strong"); title.textContent = goal.projectName || t("taskKindGoal");
@@ -4194,8 +3976,18 @@ function renderActiveTaskDetails() {
   if (!elements.activeTaskList.childElementCount) {
     const empty = document.createElement("p"); empty.className = "active-task-empty";
     const filtering = elements.taskSearch.value.trim() || elements.taskFilter.value !== "all";
-    empty.textContent = t(filtering && (anchors.size || taskGoals.some(goal => goal.goalStatus === "active")) ? "taskNoFilterMatch" :
-      activeTasksAvailable ? "activeTaskEmptyDetail" : "activeTaskUnavailable");
+    const noMatch = filtering && (anchors.size || taskGoals.some(goal => goal.goalStatus === "active"));
+    empty.textContent = t(noMatch ? "taskNoFilterMatch" : tab === "pending" ? "taskWaitingEmpty" :
+      !activeTasksAvailable ? "activeTaskUnavailable" : tab === "running" ? "taskRunningEmpty" : "activeTaskEmptyDetail");
+    if (noMatch) {
+      const clear = document.createElement("button");
+      clear.type = "button"; clear.className = "text-button"; clear.textContent = t("clearFilters");
+      clear.addEventListener("click", () => {
+        elements.taskFilter.value = "all"; elements.taskSearch.value = "";
+        renderActiveTaskDetails(); elements.taskSearch.focus();
+      });
+      empty.append(clear);
+    }
     elements.activeTaskList.append(empty);
   }
   elements.activeTaskList.scrollTop = previousScroll;
@@ -4232,28 +4024,35 @@ function renderTaskPerformance(task = latestPerformanceTask) {
   elements.latestTaskTokens.textContent = valid(telemetry.totalTokens)
     ? `${telemetry.partial ? "≥" : ""}${new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US", { notation: "compact", maximumFractionDigits: 1 }).format(telemetry.totalTokens)}` : "—";
   const reasoningHint = valid(telemetry.reasoningOutputTokens)
-    ? t("taskReasoningIncluded", { tokens: formatTaskTokens(telemetry.reasoningOutputTokens, telemetry.partial) }) : "";
+    ? t("taskReasoningIncluded", { tokens: formatReasoningTokens(telemetry) }) : "";
   elements.latestTaskTokens.title = valid(telemetry.totalTokens)
     ? [`${formatTaskTokens(telemetry.totalTokens, telemetry.partial)} Tokens`, reasoningHint].filter(Boolean).join("; ") : t("noData");
   elements.latestTaskPeak.textContent = rate(telemetry.peakTokensPerSecond);
   elements.latestTaskMin.textContent = rate(telemetry.minTokensPerSecond);
   elements.latestTaskAverage.textContent = rate(telemetry.averageTokensPerSecond);
+  const speedHint = telemetry.intervalCount > 0 ? t("taskSpeedEvidence", {
+    count: telemetry.intervalCount, tokens: formatTaskTokens(telemetry.textOutputTokens, false),
+    duration: formatTaskTiming(telemetry.textDurationMs)
+  }) : t("taskSpeedMissing");
+  for (const field of [elements.latestTaskPeak, elements.latestTaskMin, elements.latestTaskAverage]) field.title = speedHint;
   elements.latestTaskCacheHit.textContent = valid(telemetry.cacheHitRate) && telemetry.cacheHitRate <= 100 ? `${rate(telemetry.cacheHitRate)}%` : "—";
   const priorStream = valid(telemetry.streamingDurationMs) ? null : lastStreamingTiming;
   const streamMs = priorStream?.ms ?? telemetry.streamingDurationMs;
-  const outputSpan = (priorStream?.kind ?? telemetry.streamingDurationKind) === "output-span";
+  const timingKind = priorStream?.kind ?? telemetry.streamingDurationKind;
+  const outputSpan = timingKind === "output-span";
+  const textTime = timingKind === "text-intervals";
   elements.latestTaskStreamingLabel.textContent = t(priorStream
-    ? (outputSpan ? "taskLastOutputSpan" : "taskLastStream")
-    : (outputSpan ? "taskOutputSpan" : "taskStreamingDuration"));
+    ? (textTime ? "taskLastTextDuration" : outputSpan ? "taskLastOutputSpan" : "taskLastStream")
+    : (textTime ? "taskTextDuration" : outputSpan ? "taskOutputSpan" : "taskStreamingDuration"));
   elements.latestTaskStreamingDuration.textContent = valid(streamMs)
     ? formatDashboardTiming(streamMs) : latest ? t("taskTimingNotLogged") : "—";
-  const streamEvidence = t(outputSpan ? "taskOutputSpanEvidence" : "taskStreamingEvidence");
+  const streamEvidence = t(textTime ? "taskTextEvidence" : outputSpan ? "taskOutputSpanEvidence" : "taskStreamingEvidence");
   elements.latestTaskStreamingDuration.title = priorStream
     ? `${streamEvidence} ${t("taskPreviousStreamHint", { project: priorStream.projectName || t("activeTaskProjectFallback"), time: formatDate(priorStream.endedAt) })}`
     : streamEvidence;
-  if (valid(streamMs)) elements.latestTaskStreamingDuration.title = formatTaskTiming(streamMs) + " · " + elements.latestTaskStreamingDuration.title;
+  if (valid(streamMs)) elements.latestTaskStreamingDuration.title = formatTaskTiming(streamMs) + "\n" + elements.latestTaskStreamingDuration.title;
   setTaskSpeedLabel(elements.latestTaskServiceTier, telemetry.serviceTier);
-  setTaskSpeedLabel(document.getElementById("taskPriceFactor"), telemetry.serviceTier, true);
+  setTaskSpeedLabel(document.getElementById("taskPriceFactor"), telemetry.serviceTier, true, telemetry.tierMultiplier);
   elements.latestTaskServiceTier.title = t("taskTierEvidence");
   const scope = t("taskTelemetryScope", { task: identity });
   elements.taskPerformance.removeAttribute("title");
@@ -4268,7 +4067,7 @@ function renderActiveTasks(result = {}) {
     nestedTaskSteps = result.nestedSteps || [];
   }
   activeTasksTruncated = Boolean(result.truncated);
-  activeTasks = activeTasksAvailable && Array.isArray(result.tasks)
+  activeTasks = Array.isArray(result.tasks)
     ? result.tasks.slice().sort((left, right) => left.startedAt - right.startedAt)
     : [];
   if (result.lastMeasuredFirstToken && result.lastMeasuredFirstToken.endedAt >= (lastMeasuredFirstToken?.endedAt ?? 0)) {
@@ -4278,14 +4077,15 @@ function renderActiveTasks(result = {}) {
     lastStreamingTiming = result.lastStreamingTiming;
   }
   renderTaskPerformance(result.available ? (result.latestTask ?? null) : latestPerformanceTask);
-  const concurrentCount = activeTasksAvailable ? `${activeTasksTruncated ? "≥" : ""}${activeTasks.length}` : "—";
-  const agentCount = activeTasks.filter(task => task.taskKind === "subagent").length;
+  const confirmed = activeTasks.filter(task => !task.awaitingEvidence);
+  const concurrentCount = activeTasksAvailable ? `${activeTasksTruncated ? "≥" : ""}${confirmed.length}` : "—";
+  const agentCount = confirmed.filter(task => task.taskKind === "subagent").length;
   elements.taskConcurrency.textContent = t("taskConcurrency", { count: concurrentCount });
   const concurrentHint = activeTasksAvailable ? t("taskConcurrencyHint", { count: concurrentCount,
     agents: `${activeTasksTruncated ? "≥" : ""}${agentCount}` }) : t("taskConcurrencyUnknown");
   elements.taskConcurrency.title = concurrentHint;
   elements.taskConcurrency.setAttribute("aria-label", concurrentHint);
-  elements.taskConcurrency.classList.toggle("is-running", activeTasksAvailable && activeTasks.length > 0);
+  elements.taskConcurrency.classList.toggle("is-running", confirmed.length > 0);
   activeTaskRecords = normalizeActiveTaskRecords(result.records);
   const rate = result.historyCostPerSecond;
   elements.historyCostRate.textContent = Number.isFinite(rate) && rate >= 0
@@ -4295,7 +4095,7 @@ function renderActiveTasks(result = {}) {
   mergePendingTasks();
   activeTaskObservedAt = Number.isFinite(result.observedAt) ? result.observedAt : null;
 
-  elements.activeTaskCard.classList.toggle("is-running", activeTasks.length > 0);
+  elements.activeTaskCard.classList.toggle("is-running", confirmed.length > 0);
   elements.activeTaskCard.classList.toggle(
     "is-single-task",
     activeTasks.length === 1
@@ -4441,6 +4241,7 @@ function renderSubscriptionDetails() {
   elements.subscriptionExpiry.textContent = Number.isFinite(subscription.expiresAt)
     ? formatDate(subscription.expiresAt, true)
     : t("subscriptionTimeUnavailable");
+  elements.subscriptionNote.hidden = Number.isFinite(subscription.expiresAt) && !subscription.projected;
   elements.subscriptionNote.textContent = Number.isFinite(subscription.expiresAt)
     ? t(subscription.projected ? "subscriptionProjectedNote" : "subscriptionExactNote")
     : t("subscriptionTimeUnavailable");
@@ -4623,14 +4424,18 @@ function startPresentationClock() {
 }
 
 async function refresh({ initial = false, silent = false } = {}) {
-  if (isRefreshing) return false;
-  const startedAt = Date.now();
-  isRefreshing = true;
+  const request = ++refreshSequence;
+  const previous = latestSnapshot?.checkedAt;
   if (!silent) elements.refreshButton.classList.add("is-spinning");
+  if (connectionState === "offline") elements.connectionLabel.textContent = t("checking");
   if (initial) elements.loadingLayer.classList.remove("is-hidden");
   try {
-    applySnapshot(await window.codexMonitor.readQuota());
+    const snapshot = await window.codexMonitor.readQuota();
+    if (request !== refreshSequence || !snapshot) return false;
+    // Push delivery may already have supplied a richer snapshot for this read.
+    if (latestSnapshot?.checkedAt !== snapshot.checkedAt) applySnapshot(snapshot);
   } catch {
+    if (request !== refreshSequence || latestSnapshot?.checkedAt !== previous) return false;
     latestSnapshot = {
       ...latestSnapshot,
       online: false,
@@ -4640,8 +4445,7 @@ async function refresh({ initial = false, silent = false } = {}) {
     };
     render(latestSnapshot);
   } finally {
-    isRefreshing = false;
-    elements.refreshButton.classList.remove("is-spinning");
+    if (request === refreshSequence) elements.refreshButton.classList.remove("is-spinning");
   }
   return true;
 }
@@ -4695,12 +4499,16 @@ function initializePetControls(settings) {
 
 async function initialize() {
   const settings = await window.codexMonitor.readSettings();
+  usageAttribution = settings.usageAttribution || {};
   language = settings.language === "en" ? "en" : "zh";
   alwaysOnTop = settings.alwaysOnTop === true;
   backgroundDataUrl = settings.backgroundDataUrl || null;
   backgroundOpacity = Number.isFinite(settings.backgroundOpacity) ? settings.backgroundOpacity : .34;
   savedBackgroundOpacity = backgroundOpacity;
   backgroundAppearance = { ...backgroundAppearance, ...settings.appearance };
+  backgroundAppearance.theme = normalizeTheme(backgroundAppearance.theme);
+  initializeThemePicker();
+  applyTheme();
   savedAppearance = { ...backgroundAppearance };
   elements.pinButton.checked = alwaysOnTop;
   document.getElementById("closeBehavior").value = settings.closeBehavior === "quit" ? "quit" : "tray";
@@ -4710,20 +4518,19 @@ async function initialize() {
   }
   const savedSort = window.Workbench.restore("cqm2.taskSort", "time");
   elements.taskSort.value = ["time", "cost", "duration"].includes(savedSort) ? savedSort : "time";
-  window.Workbench.init({ t, onDiagnose: openConnectionStatus, onNavigate(route) {
+  window.ModelExplorer.initVendorDialog(openSecondaryModal, closeSecondaryModal);
+  window.Workbench.init({ t, usageAttribution, usd: formatUsd, tokens: formatTokenCount, percent: formatPercent,
+    date: ms => formatDate(ms / 1000, true), onDiagnose: openConnectionStatus, onNavigate(route) {
     closeTaskDetail();
     cancelAnimationFrame(tokenChartAnimationFrame); tokenChartAnimationActive = false;
     hideTokenChartTooltip(false);
-    if (route.page === "tasks") {
-      elements.taskFilter.value = route.tab === "pending" ? "pending" : route.tab === "running" ? "running" : "all";
-      renderActiveTaskDetails();
-    }
-    requestAnimationFrame(() => {
-      if (window.Workbench.visible(elements.tokenUsageChart)) renderTokenUsageModal(false);
-      if (!elements.tokenCostModal.hidden) renderTokenCostDetails();
-      if (!elements.subscriptionModal.hidden) renderSubscriptionDetails();
-      drawTokenSparkline(); positionResetCalendars(); startPresentationClock();
-    });
+    if (route.page === "tasks") renderActiveTaskDetails();
+    if (window.Workbench.visible(elements.tokenUsageChart)) renderTokenUsageModal(false);
+    if (!elements.tokenCostModal.hidden) renderTokenCostDetails();
+    if (!elements.subscriptionModal.hidden) renderSubscriptionDetails();
+    syncWorkbench();
+    startPresentationClock();
+    requestAnimationFrame(() => { drawTokenSparkline(); positionResetCalendars(); });
   } });
   workbenchReady = true;
   applyLanguage(); applyBackground(); initializeCropper();
@@ -4768,7 +4575,8 @@ async function initialize() {
     event.target.value=await window.codexMonitor.setCloseBehavior(event.target.value);
   });
   click("refreshButton",()=>refresh());
-  initializeManualLedger();
+  click("checkConnection", () => refresh());
+  elements.providerToggle.addEventListener("click", window.ModelExplorer.toggleProviders);
   click("connectionStatusDone",closeConnectionStatus);
   click("taskInterruptionDone",closeTaskInterruptionAlert);
   click("resetProbabilityButton",()=>window.Workbench.navigate("quota","forecast"));
@@ -4776,7 +4584,11 @@ async function initialize() {
   click("checkpointSignalSource",()=>{ const commitment=currentCheckpointCommitment(); if(commitment)window.codexMonitor.openResetSource?.(commitment.sourceUrl); });
   click("checkpointDashboardSource",()=>window.codexMonitor.openResetSource?.(latestCheckpoints?.probabilityMode === "source-experimental"?"https://codex-reset.com/":latestCheckpoints?.sourceUrl));
   click("tokenCostHelp",event=>{ event.stopPropagation(); closeStatScope(()=>openTokenCost()); });
-  document.querySelectorAll("[data-stat-scope]").forEach(button=>button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();openStatScope(button);}));
+  document.addEventListener("click", event => {
+    const button = event.target.closest("[data-stat-scope]");
+    if (!button) return;
+    event.preventDefault(); event.stopPropagation(); openStatScope(button);
+  }, true);
   click("confirmAllTasks",()=>{confirmAllCompletedTasks();syncWorkbench();});
   elements.activeTaskList.addEventListener("click",event=>{
     const detail=event.target.closest("[data-task-detail-id]");
@@ -4836,18 +4648,10 @@ async function initialize() {
   });
   click("cancelAppearance",()=>{backgroundAppearance={...savedAppearance};backgroundOpacity=savedBackgroundOpacity;applyBackground();document.getElementById("appearanceStatus").textContent="";});
   initializeNotifications();
-  const update=await window.codexMonitor.readMonitorUpdate?.();renderMonitorUpdate(update);
-  click("monitorUpdateDownload", async () => {
-    elements.monitorUpdateDownload.disabled = true;
-    try { renderMonitorUpdate(await window.codexMonitor.downloadMonitorUpdate(monitorUpdateState?.version)); }
-    finally { elements.monitorUpdateDownload.disabled = false; }
-  });
-  click("monitorUpdateCheck",async()=>renderMonitorUpdate(await window.codexMonitor.checkMonitorUpdate()));
-  click("monitorUpdateInstall",async()=>{elements.monitorUpdateInstall.disabled=true;try{await window.codexMonitor.installMonitorUpdate();}finally{elements.monitorUpdateInstall.disabled=false;}});
-  rendererUnsubscribers.push(window.codexMonitor.onMonitorUpdate?.(renderMonitorUpdate));
+  rendererUnsubscribers.push(updateCenter.start());
   rendererUnsubscribers.push(window.codexMonitor.onRefresh(()=>refresh()));
   rendererUnsubscribers.push(window.codexMonitor.onAlwaysOnTop(enabled=>{alwaysOnTop=enabled;elements.pinButton.checked=enabled;}));
-  unsubscribeSnapshot=window.codexMonitor.onSnapshot?.(snapshot=>{if(!isRefreshing)applySnapshot(snapshot);});
+  unsubscribeSnapshot=window.codexMonitor.onSnapshot?.(applySnapshot);
   unsubscribeTasks=window.codexMonitor.onTasks?.(result=>{
     queueTaskHandoffs(result);
     if(latestSnapshot?.activeTasks?.observedAt>result.observedAt)return;
@@ -4866,6 +4670,7 @@ async function initialize() {
   chartResizeObserver.observe(document.getElementById("workspaceContent"));chartResizeObserver.observe(elements.cropStage);
   chartResizeObserver.observe(elements.tokenSparkline.parentElement);
   document.addEventListener("keydown",event=>{
+    if (event.target.matches?.("select:open,select:open option")) return;
     if(event.key === "F5"){event.preventDefault();refresh();return;}
     const modal=[...document.querySelectorAll('[aria-modal="true"]')].find(node=>!node.hidden && !node.inert);
     if(event.key === "Tab" && modal){
@@ -4875,15 +4680,16 @@ async function initialize() {
       else if(!event.shiftKey && (document.activeElement===last || !modal.contains(document.activeElement))){event.preventDefault();first?.focus();}
     }
     if(event.key!=="Escape")return;
-    if(!elements.cropModal.hidden){if(!elements.cropApply.disabled)closeCropModal();}
+    if(!document.getElementById("vendorModal").hidden)window.ModelExplorer.closeVendor();
+    else if(!elements.cropModal.hidden){if(!elements.cropApply.disabled)closeCropModal();}
+    else if(!updateCenter.modal.hidden)updateCenter.dismiss();
     else if(!elements.notificationsModal.hidden)closeNotifications();
-    else if(!elements.manualModal.hidden)closeManualDialog();
     else if(!elements.statScopeModal.hidden)closeStatScope();
     else if(!elements.taskInterruptionModal.hidden)closeTaskInterruptionAlert();
     else if(!elements.connectionStatusModal.hidden)closeConnectionStatus();
     else if(!elements.taskDetailModal.hidden)closeTaskDetail();
   });
-  for(const [node,close]of [[elements.notificationsModal,closeNotifications],[elements.taskDetailModal,closeTaskDetail],[elements.connectionStatusModal,closeConnectionStatus],[elements.statScopeModal,()=>closeStatScope()],[elements.manualModal,closeManualDialog],[elements.cropModal,()=>{if(!elements.cropApply.disabled)closeCropModal();}]])node.addEventListener("click",event=>{if(event.target===node)close();});
+  for(const [node,close]of [[elements.notificationsModal,closeNotifications],[elements.taskDetailModal,closeTaskDetail],[elements.connectionStatusModal,closeConnectionStatus],[elements.statScopeModal,()=>closeStatScope()],[elements.cropModal,()=>{if(!elements.cropApply.disabled)closeCropModal();}]])node.addEventListener("click",event=>{if(event.target===node)close();});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){cancelAnimationFrame(tokenChartAnimationFrame);tokenChartAnimationActive=false;}
     else if(presentationDirty&&latestSnapshot){render(latestSnapshot);drawTokenSparkline();}

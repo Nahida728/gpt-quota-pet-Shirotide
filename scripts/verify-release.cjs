@@ -8,7 +8,7 @@ const yaml = require("js-yaml");
 const root = path.resolve(__dirname, "..");
 const pkg = require(path.join(root, "package.json"));
 const lock = require(path.join(root, "package-lock.json"));
-const output = path.join(root, "release");
+const output = path.resolve(process.argv[2] || path.join(root, "release"));
 const archive = path.join(output, "win-unpacked", "resources", "app.asar");
 const entries = asar.listPackage(archive).map(name => name.replaceAll("\\", "/").replace(/^\//, ""));
 const forbidden = entries.filter(name => /(^|\/)(?:readme(?:\.[^/]*)?|agents?\.md|\.git|test|tests|scripts|logs)(?:\/|$)/i.test(name) || /\.(?:log|tmp)$/i.test(name));
@@ -21,6 +21,9 @@ const packed = JSON.parse(asar.extractFile(archive, "package.json"));
 assert.equal(packed.version, pkg.version);
 assert.equal(packed.displayVersion, pkg.displayVersion);
 assert.equal(packed.main, pkg.main);
+assert.equal(packed.license, "SEE LICENSE IN LICENSE");
+assert.equal(lock.packages[""].license, pkg.license);
+assert.deepEqual(fs.readFileSync(path.join(path.dirname(archive), "LICENSE")), fs.readFileSync(path.join(root, "LICENSE")));
 const sourceNames = [];
 function verifySource(directory) {
   for (const file of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -49,6 +52,13 @@ assert.equal(updateConfig.channel, pkg.build.publish.channel);
 assert.equal(updateConfig.releaseType, pkg.build.publish.releaseType);
 const feed = yaml.load(fs.readFileSync(path.join(output, channel), "utf8"));
 assert.equal(feed.version, pkg.version);
+const releaseText = fs.readFileSync(path.join(root, pkg.build.releaseInfo.releaseNotesFile), "utf8");
+const parseNotes = require("../src/release-notes").releaseNotes;
+assert.ok(releaseText.includes(`gpt-shirotide-${pkg.version}-setup-x64.exe`), "Release notes are out of date");
+const notes = parseNotes(feed.releaseNotes, pkg.version);
+assert.deepEqual(notes, parseNotes(releaseText, pkg.version));
+assert.ok(notes?.zh.length && notes?.en.length && notes.zh[0] !== notes.en[0], "Missing bilingual update notes");
+assert.ok(![...notes.zh, ...notes.en].some(item => item.includes(".exe")), "Download list in update dialog");
 assert.ok(feed.files?.length);
 for (const file of feed.files) {
   assert.equal(path.basename(file.url), file.url);

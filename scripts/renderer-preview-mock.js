@@ -26,12 +26,6 @@ const previewBackground = params.get("bg") === "1"
     `)}`
   : null;
 const tokenStart = new Date();
-let previewManualUsage = params.get("manual") === "0" ? { entries: [] } : { defaults: { inputShare: 75, cacheHitRate: 50 }, entries: [
-  { id: "preview-kimi", provider: "Moonshot", model: "kimi-k2.5", mode: "exact", inputTokens: 42000000, cachedInputTokens: 30000000,
-    outputTokens: 2600000, inputPrice: 0.6, cachedPrice: 0.15, outputPrice: 2.5, createdAt: Date.now() - 86400000 },
-  { id: "preview-glm", provider: "OpenRouter", model: "glm-5", mode: "estimate", totalTokens: 18000000,
-    inputPrice: 1, outputPrice: 3.2, createdAt: Date.now() - 3600000 }
-] };
 tokenStart.setDate(tokenStart.getDate() - 19);
 
 const credits = Array.from({ length: creditCount }, (_, index) => ({
@@ -184,10 +178,12 @@ const snapshot = {
     estimatedCostUsd: 409.369696,
     hasUnpricedModels: true,
     filesScanned: 37,
+    scanProgress: { totalFiles: 37, compressedFiles: 31, retainedFiles: 0, pendingFiles: 0 },
     truncated: false,
     observedAt: Date.now(),
     models: [{
       model: "gpt-5.6-sol",
+      usageSource: "openai", accountCalibrated: true,
       inputTokens: 454743518,
       cachedInputTokens: 435264512,
       cacheWriteInputTokens: 0,
@@ -201,6 +197,7 @@ const snapshot = {
       pricing: { input: 5, cachedInput: 0.5, cacheWrite: 6.25, output: 30, vendor: "OpenAI" }
     }, {
       model: "gpt-5.6-terra",
+      usageSource: "custom",
       inputTokens: 3974484,
       cachedInputTokens: 3369216,
       cacheWriteInputTokens: 0,
@@ -211,9 +208,9 @@ const snapshot = {
       cacheHitRate: 84.77,
       estimatedCostUsd: 2.809104,
       priced: true,
-      pricing: { input: 2.5, cachedInput: 0.25, cacheWrite: 3.125, output: 15, vendor: "OpenAI" }
+      pricing: { input: 2, cachedInput: 0.2, cacheWrite: 2.5, output: 12, vendor: "OpenAI" }
     }, {
-      model: "deepseek-v4-pro",
+      model: "unpriced-preview", usageSource: "openrouter",
       inputTokens: 714873,
       cachedInputTokens: 355001,
       cacheWriteInputTokens: 0,
@@ -232,6 +229,8 @@ const snapshot = {
     latestTask: params.get("telemetry") === "0" ? null : {
       id: "preview-latest-turn", projectName: "codex-quota-monitor", endedAt: nowSeconds - 60,
       telemetry: { firstTokenMs: 1250, cacheHitRate: 87.6, totalTokens: 1358400, outputTokens: 18400,
+        serviceTier: "Fast", reasoningOutputTokens: 10000, intervalCount: 7, rateMode: "assistant-text-intervals",
+        textOutputTokens: 3820, textDurationMs: 100000, streamingDurationMs: 100000, streamingDurationKind: "text-intervals",
         peakTokensPerSecond: 92.8, minTokensPerSecond: 11.6, averageTokensPerSecond: 38.2, partial: false }
     },
     tasks: previewActiveTasks,
@@ -292,24 +291,39 @@ const snapshot = {
   }
 };
 
+let previewUpdate = { status: "idle", currentVersion: document.documentElement.dataset.previewVersion, revision: 0 };
+let previewUpdateListener;
+function previewRelease(fields) {
+  previewUpdate = { ...previewUpdate, ...fields, revision: previewUpdate.revision + 1 };
+  previewUpdateListener?.(previewUpdate);
+  return previewUpdate;
+}
+function previewAnnouncement() {
+  return previewRelease({ status: "available", version: "2.3.0", total: 104857600,
+    notes: {
+      zh: ["按厂商查看模型价格，支持搜索和筛选。","模型卡按来源显示用量。","修复持续推理期间任务偶尔消失的问题。"],
+      en: ["Browse and search model prices by provider.","View usage by source.","Keep ongoing tasks visible during persistent reasoning."]
+    }
+  });
+}
 window.codexMonitor = {
   readAccountProfile: async () => ({ email: "preview@example.com", avatar: null }),
   syncAccountPicture: async () => ({ email: "preview@example.com", avatar: null }),
   readNotifications: async () => ({ items: [], unread: 0, revision: 0 }),
   onNotifications: () => () => {},
   markNotificationsRead: async () => ({ items: [], unread: 0, revision: 1 }),
-  downloadMonitorUpdate: async version => ({ status: "ready", version, percent: 100 }),
+  downloadMonitorUpdate: async version => previewRelease({ status: "downloading", version, percent: 35,
+    transferred: 36700160, bytesPerSecond: 6291456 }),
+  installMonitorUpdate: async () => false,
   readQuota: async () => snapshot,
-  readManualUsage: async () => previewManualUsage,
-  saveManualUsage: async value => { previewManualUsage = window.UsageLedgers.normalizeManualLedger(value); return previewManualUsage; },
   readSources: async () => [{name:"default",sessions:2},{name:"work-instance",sessions:1}],
-  readPricing: async () => ({date:"2026-10-28",models:[{model:"gpt-6.1-terra",vendor:"OpenAI",input:1,cachedInput:.05,cacheWrite:1.25,output:5,source:"https://developers.openai.com/api/docs/pricing"},{model:"claude-sonnet-5-5",vendor:"Anthropic",input:3,cachedInput:.1,cacheWrite:3.75,output:15,source:"https://platform.claude.com/docs/en/about-claude/pricing"}]}),
+  readPricing: async () => previewWeeklySample.pricing,
   openPricingSource: async () => true,
   setAppearance: async value => value,
   setCloseBehavior: async value => value,
-  readMonitorUpdate: async () => ({status:"idle",currentVersion:"2.0.0-beta.1"}),
-  onMonitorUpdate: () => () => {},
-  checkMonitorUpdate: async () => ({status:"idle",currentVersion:"2.0.0-beta.1"}),
+  readMonitorUpdate: async () => params.get("release") === "1" ? previewAnnouncement() : previewUpdate,
+  onMonitorUpdate: listener => { previewUpdateListener = listener; return () => { previewUpdateListener = null; }; },
+  checkMonitorUpdate: async () => previewAnnouncement(),
   rescanCost: async () => snapshot.tokenCost,
   saveBackground: async dataUrl => ({dataUrl}),
   validateBackground: async () => true,

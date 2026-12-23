@@ -103,9 +103,10 @@ test("running goals and subagents expose live multi-model telemetry and goal tot
   assert.ok(next.telemetry.totalTokens > task.telemetry.totalTokens);
 });
 
-function tokenCount(input, cached, output) {
+function tokenCount(input, cached, output, timestamp) {
   return JSON.stringify({
     type: "event_msg",
+    timestamp,
     payload: {
       type: "token_count",
       info: {
@@ -163,18 +164,23 @@ test("live parents take dashboard priority over newer completed children", () =>
   assert.equal(normalizeActiveTaskResult({available:true,tasks:[],terminalTasks:[child,laterFinished]},150000).latestTask.id,'older-start');
 });
 
-test("cached live telemetry advances its average while appended counters update before completion", async t=>{
+test("live text speed freezes during waits while appended counters update before completion", async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'codex-live-telemetry-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const file=path.join(root,'live.jsonl'),start=Math.floor(Date.now()/1000)-100;
   const counter=JSON.parse(tokenCount(100,20,10));counter.timestamp=new Date((start+10)*1000).toISOString();
-  fs.writeFileSync(file,[sessionMeta('C:\\work\\live'),taskStarted('live',start),turnContext('gpt-6.1-sol'),JSON.stringify(counter)].join('\n')+'\n');
+  const text = JSON.stringify({ type:'event_msg', timestamp:counter.timestamp, payload:{
+    type:'item_completed', turn_id:'live', item:{type:'AgentMessage',content:'not cached'},
+    started_at_ms:start*1000+9500, completed_at_ms:start*1000+10000, content_token_count:8
+  } });
+  fs.writeFileSync(file,[sessionMeta('C:\\work\\live'),taskStarted('live',start),turnContext('gpt-6.1-sol'),text,JSON.stringify(counter)].join('\n')+'\n');
   const reader=new CodexActiveTaskReader({sessionsRoot:root,goalContextReader:()=>new Map()});
   reader.readHistory=async()=>({available:false});
   const first=await reader.read((start+20)*1000);
   const waiting=await reader.read((start+40)*1000);
-  assert.equal(first.tasks[0].telemetry.averageTokensPerSecond,0.5);
-  assert.equal(waiting.tasks[0].telemetry.averageTokensPerSecond,0.25);
+  assert.equal(first.tasks[0].telemetry.averageTokensPerSecond,16);
+  assert.equal(waiting.tasks[0].telemetry.averageTokensPerSecond,16);
+  assert.doesNotMatch(JSON.stringify([...reader.taskWindowCache.values()]), /not cached/);
   counter.timestamp=new Date((start+45)*1000).toISOString();
   counter.payload.info.total_token_usage.input_tokens=200;
   counter.payload.info.total_token_usage.output_tokens=20;
@@ -182,7 +188,7 @@ test("cached live telemetry advances its average while appended counters update 
   const appended=normalizeActiveTaskResult(await reader.read((start+50)*1000),(start+50)*1000);
   assert.equal(appended.count,1);
   assert.equal(appended.latestTask.telemetry.totalTokens,220);
-  assert.equal(appended.latestTask.telemetry.averageTokensPerSecond,0.4);
+  assert.equal(appended.latestTask.telemetry.averageTokensPerSecond,16);
 });
 
 test("compact tails reuse unchanged files, read appended bytes, and safely join partial records", async t => {
@@ -291,7 +297,7 @@ test("identifies an explicit in-progress task and prices only that task", () => 
     JSON.stringify({ type: "response_item", payload: { prompt: "private prompt" } }),
     taskStarted("current-turn", 200),
     turnContext("gpt-5.6-terra"),
-    tokenCount(100_000, 80_000, 5_000)
+    tokenCount(100_000, 80_000, 5_000, "2026-08-12T02:00:00Z")
   ];
   const task = summarizeActiveTaskLines(lines, 260_000);
 
@@ -508,7 +514,7 @@ test("recovers completed and interrupted aggregate statistics from live and arch
   fs.writeFileSync(path.join(sessionsRoot, "completed.jsonl"), [
     taskStarted("done", nowSeconds - 80),
     turnContext("gpt-5.6-sol"),
-    tokenCount(10_000, 8_000, 200),
+    tokenCount(10_000, 8_000, 200, new Date((nowSeconds - 60) * 1000).toISOString()),
     taskComplete("done", nowSeconds - 80, nowSeconds - 50)
   ].join("\n"));
   fs.writeFileSync(path.join(sessionsRoot, "manual.jsonl"), [

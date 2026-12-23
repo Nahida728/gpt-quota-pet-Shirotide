@@ -94,19 +94,41 @@ test("live telemetry changes reach the task channel before a turn completes",asy
   h.sync.dispose();
 });
 
-test("manual refresh during an in-flight snapshot queues one forced checkpoint read", async () => {
-  let finish;
+test("manual reconnect preempts a stale read, joins rapid taps and ignores late failure", async () => {
+  let finish, interrupts = 0;
   const options = [];
-  const h = harness({ client: {}, readActiveTasks: async () => ({ tasks: [] }), read: value => {
+  const h = harness({ client: {}, interruptRead() { interrupts++; }, readActiveTasks: async () => ({ tasks: [] }), read: value => {
     options.push(value);
     return options.length === 1 ? new Promise(resolve => { finish = resolve; }) : Promise.resolve({ online: true });
   } });
   const pending = h.sync.refresh();
-  h.sync.refresh({ forceCheckpoints: true });
-  h.sync.refresh({ forceCheckpoints: true });
-  assert.equal(options.length, 1);
-  finish({ online: true }); await pending;
-  await h.advance(3000);
+  const first = h.sync.refresh({ forceCheckpoints: true });
+  const second = h.sync.refresh({ forceCheckpoints: true });
+  assert.equal((await first).online, true);
+  assert.equal(await second, h.sync.latest);
+  assert.equal(interrupts, 1);
+  finish({ online: false });
+  assert.equal(await pending, null);
+  assert.equal(h.sync.latest.online, true);
+  assert.equal(h.events.length, 1);
   assert.deepEqual(options, [{ forceCheckpoints: false }, { forceCheckpoints: true }]);
+  h.sync.dispose();
+});
+
+test("offline reconnect backs off from three seconds and stops retrying on recovery", async () => {
+  let reads = 0;
+  const h = harness({ client: {}, readActiveTasks: async () => ({ tasks: [] }),
+    read: async () => ({ online: ++reads >= 3, activeTasks: { tasks: [] } }) });
+  await h.sync.refresh();
+  await h.advance(2999);
+  assert.equal(reads, 1);
+  await h.advance(1);
+  assert.equal(reads, 2);
+  await h.advance(5999);
+  assert.equal(reads, 2);
+  await h.advance(1);
+  assert.equal(h.sync.latest.online, true);
+  await h.advance(12000);
+  assert.equal(reads, 3);
   h.sync.dispose();
 });

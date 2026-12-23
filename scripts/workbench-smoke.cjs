@@ -26,6 +26,65 @@ app.whenReady().then(async () => {
       if (!await evaluate("workbenchReady && Boolean(latestSnapshot)")) throw new Error("Renderer did not finish initialization");
       for (let i=0; i<40; i++) { if (await evaluate("elements.loadingLayer.classList.contains('is-hidden')")) break; await delay(100); }
       if (!await evaluate("elements.loadingLayer.classList.contains('is-hidden')")) throw new Error("Splash did not dismiss");
+      if (process.argv.includes("--vendor")) {
+        win.setContentSize(...(language === "zh" ? [1200,800] : [940,660]));
+        await evaluate("Workbench.navigate('usage','pricing')");
+        await delay(420);
+        console.log(await evaluate(`(async()=>{
+          const $=s=>document.querySelector(s), wait=ms=>new Promise(r=>setTimeout(r,ms));
+          const card=$(".vendor-group"), modal=$("#vendorModal"), sheet=$(".vendor-dialog");
+          if(!card||$(".vendor-list details,.explorer-summary button,.vendor-list table"))throw Error("Inline price controls");
+          const stamp=$(".vendor-stamp"), owner=stamp?.closest("button");
+          if(!owner||owner.querySelector("strong").textContent!=="Anthropic"||document.querySelectorAll(".vendor-stamp").length!==1)throw Error("Vendor stamp");
+          const lines=new Set();
+          for(let i=0;i<5;i++){
+            const r=stamp.getBoundingClientRect(),box=owner.getBoundingClientRect();
+            if(r.bottom>box.bottom||r.right>box.right||r.left<owner.querySelector(".vendor-sample").getBoundingClientRect().right)throw Error("Stamp fit "+stamp.textContent);
+            lines.add(stamp.textContent);
+            stamp.dispatchEvent(new AnimationEvent("animationiteration"));
+          }
+          if(lines.size!==5||!lines.has("Misanthropic！")||!lines.has("Your account has been suspended！"))throw Error("Stamp rotation");
+          const motion=!matchMedia("(prefers-reduced-motion:reduce),(forced-colors:active)").matches;
+          for (const el of [$(".nav-item"),$(".page-tabs button"),$(".explorer-controls select"),$(".explorer-summary summary"),card]) {
+            const rect=el.getBoundingClientRect();
+            el.dispatchEvent(new PointerEvent("pointerdown",{isPrimary:true,button:0,clientX:rect.left+12,clientY:rect.top+12,bubbles:true}));
+            if(!!$(".gel-contact")!==(el===card&&motion))throw Error("Pressure target "+el.className);
+            el.dispatchEvent(new PointerEvent("pointerup",{isPrimary:true,bubbles:true}));
+          }
+          const origin=card.getBoundingClientRect().left;
+          card.click();
+          if(document.activeElement!==$("#vendorClose")||getComputedStyle(document.activeElement).outlineStyle!=="none")throw Error("Initial focus");
+          const scroll=$("#vendorPrices .table-scroll");
+          const layout=()=>[scroll.clientWidth,scroll.clientHeight,scroll.scrollTop,$(".pricing-table th").offsetWidth].join(",");
+          const initial=layout();
+          await wait(140);const middle=sheet.getBoundingClientRect().left;
+          if(layout()!==initial)throw Error("Table reflow during reveal");
+          await wait(320);const full=sheet.getBoundingClientRect().left;
+          const between=x=>(x-origin)*(x-full)<0;
+          if(layout()!==initial||motion&&!between(middle))throw Error("Geometry "+[origin,middle,full]);
+          if(sheet.scrollWidth>sheet.clientWidth+1||!$(".pricing-table tr:not([hidden]) td")||getComputedStyle($("#vendorTitle")).userSelect!=="none")throw Error("Sheet layout");
+          const first=$(".pricing-table tbody tr:not([hidden])").textContent;
+          $(".vendor-pagination button:last-child").click();
+          if(first===$(".pricing-table tbody tr:not([hidden])").textContent)throw Error("Pagination");
+          scroll.scrollTop=60;
+          const scrolled=layout();
+          $("#vendorClose").click();await wait(215);const closing=sheet.getBoundingClientRect().left;
+          if(motion&&(!between(closing)||layout()!==scrolled))throw Error("Table reflow on return "+[scrolled,layout()]);
+          await wait(315);
+          if(!modal.hidden||document.activeElement!==card||$(".workspace").inert)throw Error("Return "+closing);
+          const search=$("#pricingCatalogSummary input");
+          search.value="gpt-6.3-astra";search.dispatchEvent(new Event("input"));
+          const hit=$(".vendor-group");hit.click();await wait(90);
+          if(!$(".pricing-table").textContent.includes("gpt-6.3-astra"))throw Error("Filtered result");
+          document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));await wait(500);
+          if(!modal.hidden||document.activeElement!==hit||!search.value||getComputedStyle(search).userSelect!=="text")throw Error("Interrupted return");
+          openConnectionStatus();
+          if(getComputedStyle($("#connectionStatusDone")).outlineStyle!=="none")throw Error("Automatic focus ring");
+          return {width:innerWidth,origin,middle,full,closing,initial,scrolled,language};
+        })()`));
+        if(errors.length)throw Error(errors.join(", "));
+        continue;
+      }
       const before = await evaluate("JSON.stringify([latestSnapshot.tokenUsage,latestSnapshot.tokenCost,activeTaskRecords])");
       for (const size of [[1360,900],[1000,680]]) {
         win.setContentSize(...size);
@@ -35,6 +94,20 @@ app.whenReady().then(async () => {
           const result = await evaluate(`(() => {
             const visible=e=>Boolean(e.getBoundingClientRect().width && e.getBoundingClientRect().height && !e.closest('[hidden]'));
             const clipped=[];
+            if (visible(document.querySelector('.ledger-compare'))) {
+              const cells=[...document.querySelectorAll('.ledger-hero strong,.ledger-facts dd')];
+              const original=cells.map(node=>node.textContent);
+              try {
+                for(const node of cells) node.textContent=node.id.includes('Cost')?'≈$16,533.34':'23,562,959,479';
+                for(const node of cells) {
+                  const range=document.createRange();
+                  range.selectNodeContents(node);
+                  const text=range.getBoundingClientRect(), cell=node.parentElement.getBoundingClientRect();
+                  if(range.getClientRects().length!==1||text.right>cell.right+1||text.left<cell.left-1)
+                    clipped.push({id:node.id,axis:'ledger'});
+                }
+              } finally { cells.forEach((node,i)=>node.textContent=original[i]); }
+            }
             for(const e of document.querySelectorAll('strong,small,span,p,h1,h2,h3,button,select,input,.quota-reset')){
               if(!visible(e)||e.children.length||!e.textContent.trim()||e.closest('.table-scroll,.visually-hidden'))continue;
               const style=getComputedStyle(e);
@@ -54,8 +127,8 @@ app.whenReady().then(async () => {
         }
       }
       await evaluate("window.Workbench.navigate('tasks','running');document.querySelector('[data-task-detail-id]')?.click();");
-      if (!await evaluate("!elements.taskDetailDrawer.hidden")) throw new Error("Task drawer did not open");
-      await evaluate("closeTaskDrawer();elements.taskSearch.value='no-task-can-match-this';renderActiveTaskDetails();");
+      if (!await evaluate("!elements.taskDetailModal.hidden")) throw new Error("Task detail did not open");
+      await evaluate("closeTaskDetail();elements.taskSearch.value='no-task-can-match-this';renderActiveTaskDetails();");
       if (!await evaluate("elements.activeTaskList.querySelectorAll('.active-task-item').length === 0")) throw new Error("Task search did not filter");
       await evaluate("elements.taskSearch.value='';window.Workbench.navigate('tasks','pending');confirmAllCompletedTasks();");
       const after = await evaluate("JSON.stringify([latestSnapshot.tokenUsage,latestSnapshot.tokenCost,activeTaskRecords])");
@@ -71,6 +144,7 @@ app.whenReady().then(async () => {
       if(!await evaluate("!elements.connectionStatusModal.hidden && document.querySelector('.workspace').inert"))throw new Error("Queued dialog focus isolation failed");
       await evaluate("closeConnectionStatus();");await delay(360);
     }
+    if (process.argv.includes("--vendor")) return;
     await win.loadURL(`http://127.0.0.1:${port}/?fixed=1&lang=en&offline=1&fiveHour=0&reserve=0&tasks=2&completed=1&bg=1`);
     await delay(500);
     const offline = await evaluate(`(() => {

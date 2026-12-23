@@ -8,8 +8,9 @@ const { createQuotaStateStore } = require('../src/store');
 const { readManualUsage } = require('../src/manual-usage-store');
 const { ASSET_PREFIX } = require('../src/brand');
 const root = path.resolve(__dirname, '..'), pkg = require('../package.json');
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'shirotide-release-'));
-const seed = path.join(root, '.tmp-ui/preview-profile');
+const output = path.resolve(process.env.CQM_RELEASE_DIR || path.join(root, 'release'));
+const profile = fs.mkdtempSync(path.join(process.env.CQM_PROBE_DIR || os.tmpdir(), 'shirotide-release-'));
+const seed = path.resolve(process.env.CQM_PREVIEW_PROFILE || path.join(root, '.tmp-ui/preview-profile'));
 const source = path.join(seed, 'quota-state.json');
 const stateFile = path.join(profile, 'quota-state.json');
 const sourceBytes = fs.readFileSync(source);
@@ -29,7 +30,7 @@ const manualBefore = readManualUsage(path.join(profile, 'manual-usage.json'));
 fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ language: 'zh', alwaysOnTop: false,
   desktopWindow: { x: 60, y: 30, width: 1200, height: 800 }, desktopSettingsVersion: 2, closeBehavior: 'tray',
   petMode: false, petSettings: { sound: false } }));
-const exe = path.join(root, 'release', `${ASSET_PREFIX}-${pkg.version}-portable-x64.exe`);
+const exe = path.join(output, `${ASSET_PREFIX}-${pkg.version}-portable-x64.exe`);
 const mainPort = 9355;
 const launch = () => spawn(exe, [`--user-data-dir=${profile}`, `--inspect=${mainPort}`], { windowsHide: true, stdio: 'ignore' });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -83,21 +84,52 @@ async function shutdown() {
     // Electron/Windows may round outer/min-max bounds by a few DIPs at fractional scaling.
     assert.ok(native.maximum[0]<=1204 && native.maximum[1]<=804);
     assert.ok(Math.abs(native.bounds.width-native.maximum[0])<=2 && Math.abs(native.bounds.height-native.maximum[1])<=2);
-    assert.equal(native.asar, require(path.join(root,'release',`verified-artifacts-${pkg.version}.json`)).asarSha256);
+    assert.equal(native.asar, require(path.join(output,`verified-artifacts-${pkg.version}.json`)).asarSha256);
     let ready = false;
     for (let i = 0; i < 120; i++) { ready = await inRenderer("typeof workbenchReady !== 'undefined' && workbenchReady"); if (ready) break; await delay(150); }
     assert.ok(ready);
     console.log('Portable version/ASAR gate passed');
-    const ledger = await inRenderer('window.codexMonitor.readManualUsage()');
-    assert.deepEqual(ledger, manualBefore);
+    const manualBridge = 'Object.keys(window.codexMonitor).filter(key => /ManualUsage/.test(key))';
+    assert.deepEqual(await inRenderer(manualBridge), []);
     // Observe a real initial refresh before installing task fixtures. The live
     // worker may otherwise replace their cards while the modal animation runs.
     let snapshotReady=false;
     for(let i=0;i<240;i++){
-      snapshotReady=await inRenderer("Boolean(latestSnapshot) && !isRefreshing && elements.loadingLayer.classList.contains('is-hidden')");
+      snapshotReady=await inRenderer("Boolean(latestSnapshot) && !elements.refreshButton.classList.contains('is-spinning') && elements.loadingLayer.classList.contains('is-hidden')");
       if(snapshotReady)break;await delay(250);
     }
     assert.ok(snapshotReady,'Initial quota refresh did not finish');
+    if (process.argv.includes('--startup-only')) {
+      if (process.argv.includes('--reconnect')) {
+        const refresh = await inRenderer(`(async () => {
+          const previous = latestSnapshot.checkedAt, start = performance.now();
+          document.getElementById("checkConnection").click();
+          const spinning = () => elements.refreshButton.classList.contains("is-spinning");
+          while (spinning() && performance.now() - start < 18000) await new Promise(resolve => setTimeout(resolve, 50));
+          return { updated: latestSnapshot.checkedAt > previous, online: latestSnapshot.online,
+            elapsedMs: Math.round(performance.now() - start), finished: !spinning() };
+        })()`);
+        console.log({ refresh });
+        assert.ok(refresh.updated && refresh.finished, 'Manual quota refresh did not return a new snapshot');
+      }
+      const live = await inRenderer(`(()=>{
+        const cost = latestSnapshot.tokenCost;
+        const channels = [...new Set((cost?.models || []).map(row => ModelExplorer.route(row)))];
+        return { channels, models: cost?.models?.length, tasks: activeTaskRecords.totalTaskCount,
+          online: latestSnapshot.online, page: document.querySelector('.workspace-page:not([hidden])')?.dataset.page,
+          pending: cost?.scanProgress?.pendingFiles, newVersion: elements.appVersion.textContent };
+      })()`);
+      console.log({ live, manualEntries: manualBefore.entries.length });
+      await shutdown();
+      const saved = JSON.parse(fs.readFileSync(stateFile));
+      assert.equal(live.newVersion, 'V' + pkg.version);
+      assert.ok(live.page && live.models && live.channels.length);
+      assert.ok(saved.taskHistorySnapshot.totalTaskCount >= first.data.taskHistorySnapshot.totalTaskCount);
+      assert.equal(saved.tokenCostSnapshot.ledgerGeneration, first.data.tokenCostSnapshot.ledgerGeneration);
+      assert.deepEqual(readManualUsage(path.join(profile,'manual-usage.json')),manualBefore);
+      console.log('Startup, retained ledger and shutdown passed');
+      return;
+    }
     const presentation = await inRenderer(`(async()=>{
       unsubscribeSnapshot?.();unsubscribeTasks?.();
       const original={tasks:activeTasks,pending:pendingTasks,available:activeTasksAvailable,language};
@@ -180,7 +212,7 @@ async function shutdown() {
     })()`);
     assert.equal(trend.days,35);
     assert.ok(trend.avgTokens && trend.avgCost && trend.height > 300, JSON.stringify(trend));
-    assert.deepEqual(await inRenderer('window.codexMonitor.readManualUsage()'),manualBefore);
+    assert.deepEqual(await inRenderer(manualBridge), []);
     console.log('Bilingual modal/ledger gate passed');
     if(process.argv.includes('--screenshots')) {
       const directory=path.join(root,'docs/screenshots');fs.mkdirSync(directory,{recursive:true});
@@ -330,7 +362,7 @@ async function shutdown() {
     await shutdown();
     const result={version:pkg.version,rootPid:native.pid,coldPid:cold.pid,executable:native.executable,realLedgerBytes:sourceBytes.length,manualEntries:manualBefore.entries.length,
       archiveRecovery:true,coldRestart:true,manualPreserved:true,packagedAsarMatch:true,presentation,trend,petSqueeze,speedVisual,ordering};
-    fs.writeFileSync(path.join(root,'release',`smoke-${pkg.version}-audit.json`),JSON.stringify(result,null,2));
+    fs.writeFileSync(path.join(output,`smoke-${pkg.version}-audit.json`),JSON.stringify(result,null,2));
     console.log(JSON.stringify(result,null,2));
   }catch(error){console.error(error.stack);process.exitCode=1;if(socket&&owned)await shutdown().catch(()=>{});}
   finally{socket?.close();child?.unref();}

@@ -159,8 +159,9 @@ test("does not revive a larger incompatible API-equivalent aggregate from backup
     }
   }]);
 
-  assert.equal(reconciled.tokenCostSnapshot.estimatedCostUsd, 70);
-  assert.equal(reconciled.tokenCostSnapshot.models[0].estimatedCostUsd, 70);
+  assert.equal(reconciled.tokenCostSnapshot.models[0].retainedCostUsd, 70);
+  assert.equal(reconciled.tokenCostSnapshot.models[0].periodPending, true);
+  assert.equal(reconciled.tokenCostSnapshot.models[0].inputTokens, 7_000_000);
   assert.equal(reconciled.tokenCostSnapshot.observedAt, 2_000);
   assert.equal(reconciled.tokenCostSnapshot.truncated, true);
 });
@@ -248,6 +249,34 @@ test("merges cumulative task-history indexes across archive generations", () => 
   assert.equal(reconciled.taskHistorySnapshot.totalTaskCount, 2);
   assert.equal(reconciled.taskHistorySnapshot.completedTaskCount, 2);
   assert.equal(reconciled.taskHistorySnapshot.indexComplete, false);
+});
+
+test("deferred state writes survive a failed rename, writer exit and immediate shutdown", async t => {
+  const { BackgroundQuotaStore } = require("../src/background-quota-store");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "state-writer-"));
+  const file = path.join(root, "quota-state.json");
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const writer = new BackgroundQuotaStore(file);
+  t.after(async () => { if (!writer.closed) await writer.close().catch(() => {}); });
+  await writer.ready;
+  writer.set("marker", 1);
+  await writer.flush();
+  fs.renameSync(file, file + ".hold");
+  fs.mkdirSync(file);
+  writer.set("marker", 2);
+  assert.equal(await writer.pending.promise, false);
+  fs.rmdirSync(file);
+  fs.renameSync(file + ".hold", file);
+  writer.set("marker", 1);
+  await writer.flush();
+  assert.equal(JSON.parse(fs.readFileSync(file)).marker, 1);
+  await writer.worker.terminate();
+  writer.set("marker", 3);
+  writer.set("marker", 4, { forceBackup: true });
+  await writer.close();
+  const restart = new BackgroundQuotaStore(file);
+  await restart.close();
+  assert.equal(restart.get("marker"), 4);
 });
 
 test("periodically creates immutable quota-state archives", t => {

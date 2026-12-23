@@ -24,9 +24,9 @@ document.addEventListener('mousemove', event => { pointer = { x: event.clientX, 
 document.addEventListener('mouseleave', () => { pointer = null; syncPointerHit(); });
 const copy = {
   zh: { pet: "GPT-白汐，拖动移动，点按显示额度，右键打开工作台", nextChat: "切换为碎碎念", close: "关闭气泡",
-    quota: "GPT-白汐 · Codex 额度", offline: "离线", five: "5 小时剩余", week: "一周剩余", paused: "已暂停", unavailable: "暂不可用" },
+    quota: "Codex 额度", offline: "离线", five: "5 小时剩余", week: "一周剩余", paused: "已暂停", unavailable: "暂不可用" },
   en: { pet: "GPT-Shirotide. Drag to move, tap for quotas, right-click for workspace", nextChat: "Show a little thought", close: "Close bubble",
-    quota: "GPT-Shirotide · Codex quota", offline: "Offline", five: "5-hour left", week: "Weekly left", paused: "Paused", unavailable: "Unavailable" }
+    quota: "Codex quota", offline: "Offline", five: "5-hour left", week: "Weekly left", paused: "Paused", unavailable: "Unavailable" }
 };
 const t = (key, n) => copy[state?.language === "en" ? "en" : "zh"][key].replace("{n}", n ?? "");
 function render(next) {

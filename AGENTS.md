@@ -326,11 +326,11 @@ Renderer security settings are non-negotiable:
   horizontal or vertical scrollbars even for dashes and percentages at fractional
   scaling. Reflow their parent grid instead and keep the field overflow visible.
 - Account and combined headlines share the exact same Codex Token/cost base;
-  combined adds attributed local third-party usage and manual additions. With
-  neither attributed usage nor manual entries both headlines are equal. Other local model counters are a separately labeled
+  combined adds attributed local third-party logs only. Without attributed
+  usage both headlines are equal. Other local model counters are a separately labeled
   population and cannot replace either base. Model composition allocates the
   existing Codex projection by observed model weights, preserving Token and
-  currency totals, then merges manual rows by model name. This is an allocation
+  currency totals, then merges observed relay rows by model name. This is an allocation
   estimate, not measured account per-model usage.
 - On 2026-10-30 the user attributed exactly z-ai/glm-5.3-free,
   qwen/qwen3.8-max-free and glm-5.3-flash to TokenRouter. These live local models
@@ -338,8 +338,9 @@ Renderer security settings are non-negotiable:
   their recorded counts, per-call API-equivalent costs and maker pricing intact.
   Never copy their snapshots into the manual ledger, infer ownership of other
   routes from a shared maker, or count their cached input a second time. Automatic
-  records are read-only; edits to a mixed row explicitly affect its manual part.
-- Prefer explicit streaming duration. If unavailable, show a separately labeled
+  records are read-only. No manual additions or overrides.
+- Prefer explicit streaming duration, then the total of timed assistant text
+  segments. If both are unavailable, show a separately labeled
   first-token-to-final-answer interval using compatible start, final-answer and
   completion timestamps. It may include waits and is not continuous streaming
   time. Reject incompatible/replayed timestamps and keep the previous interval
@@ -651,8 +652,8 @@ client's visible “Update” button before installation. Do not regress to that
 - Estimate cost with the checked-in, dated standard OpenAI API price table. Use
   uncached input, cached input, cache-write input, and output rates separately;
   apply documented long-context multipliers per call where applicable.
-- The estimate is not a Codex subscription charge. Third-party and otherwise
-  unpriced model slugs remain visible but do not contribute to the USD total;
+- The estimate is not a Codex subscription charge. Unpriced model slugs
+  remain visible but do not contribute to the USD total;
   unattributed events are coverage rather than a model card, and the UI must make
   partial pricing explicit.
 - Cache ordinary production cost recovery for 30 seconds and task-history recovery
@@ -771,7 +772,8 @@ client's visible “Update” button before installation. Do not regress to that
   local events for 180 ms, serialize readers, adaptively yield after slow reads,
   and coalesce remote reads with a 3-second minimum gap. Official non-push fields
   use 30/60-second fallback checks; do not claim per-token streaming support.
-- Parse local usage in one background worker with a 128 MiB old-space limit,
+- Parse live tasks, task history and cost in independent background workers
+  with a 128 MiB old-space limit each,
   64 MiB history scan batches, an 8 MiB compact tail cache, and bounded queues.
   Reuse unchanged files and read appended bytes; never retain conversation text
   in compact complete-record caches. Freeze partial telemetry rather than inventing
@@ -853,29 +855,9 @@ Historical language/readability failures:
 
 ## State, privacy, and error handling
 
-- Manual third-party usage uses a bounded atomic primary and validated `.bak`.
-  Recover a missing/corrupt primary from backup before any save; retain corrupt
-  bytes separately. If no valid generation can be read, reject writes. Reject
-  more than 500 entries rather than truncating user records. Verify cold reads,
-  backup recovery and failed-save preservation when changing this storage.
-- Display manual usage by case-insensitive provider/model identity. Existing v1
-  batches remain intact when grouped; adding a model must not duplicate an existing
-  identity. Each provider offers model addition, and each model offers replacement
-  of its total or incremental usage, with current/after previews.
-- Increment batches retain their own rates and estimation semantics, without
-  repricing history. Only exact batches with matching rates, known cached counts
-  and compatible request-count evidence may compact. An unchanged aggregate edit
-  must be a no-op; explicit replacement/deletion affects that model's batches only.
-- Manual/imported cache-write Tokens are a subset of total input, distinct from
-  cache reads. Retain their counts and rate through normalization, grouping,
-  increments and edits; charge regular input only after subtracting reads/writes.
-  Imported provider CNY bills stay separate from USD API-equivalent estimates;
-  never convert implicitly. For unspecified cache TTL use the existing short-TTL
-  estimate basis and retain the limitation in the import summary.
-- New manual mutations run against the latest disk generation in the main process.
-  Require the selected model's revision for replacement, increments and deletion;
-  reject stale/replayed or invalid changes before touching primary/backup bytes.
-  Partial default changes preserve other defaults and all provider records.
+- The legacy manual ledger and its backup are retained for offline recovery.
+  The application must not open, write or delete them. No manual IPC or
+  reconciliation UI. Verify both file hashes before and after a preview.
 
 - Settings are stored in `settings.json`.
 - Event baselines, reset history, credit detail cache, and client-update state are
@@ -1059,7 +1041,8 @@ than assuming a launch replaced an older single-instance process.
   archive/verified records that lack the newer confirmation field.
 - Revalidate public endpoints with no-cache requests. Manual refresh bypasses the
   one-minute reader cache, with one in-flight request and a five-second force guard.
-  A manual request during a full read queues at most one forced follow-up.
+  Manual refresh may supersede a stalled quota read. Share an in-flight
+  checkpoint fetch separately and keep its five-second guard.
 - Publish normalized checkpoint data as soon as it resolves, independently of
   quota/cost reads. Older full snapshots must not roll back a newer checkpoint
   observation. Preserve prior public history on failures and archive recovery.
@@ -1221,8 +1204,9 @@ than assuming a launch replaced an older single-instance process.
   input/cache semantics, and the same-denominator bilingual detail view.
 ## Vendor pricing and numeric repricing (1.3.53)
 
-- Version 2.0.1 applies the user-selected Fast ×2 and UltraFast ×6 estimates
-  to evidenced calls after context/cache pricing. Weight price units only.
+- Fast ×2 and UltraFast ×6 are fallback factors. Published model-specific
+  factors and dated promotions take precedence on evidenced calls after
+  context/cache pricing. Weight price units only.
   Backfill readable cost and task history entries, retaining prior generations
   and verified physical Token counts. Never infer fractional quota from usage.
   Smoke-test native pet topmost loss/repair and the disabled preference.
@@ -1247,16 +1231,19 @@ than assuming a launch replaced an older single-instance process.
   272,000, Gemini 3.1 Pro above 200,000, Grok at 200,000, and MiniMax M3 above
   512,000. Do not apply an OpenAI multiplier to every vendor or to a cumulative
   model total. Current Claude 4.6+ non-Haiku models keep standard 1M pricing.
-- Persist only numeric pricing weights and the validated context-rule shape
-  alongside model counters. Compatible price updates revalue those weights or
-  provably linear aggregates without changing Tokens, ledger generation or
-  usage adapter version. Unrecoverable exact per-request tier weights stay
-  pending until an explicit full scan; do not invent a short/long distribution
-  or a second base-rate estimate to fill it. A price refresh cannot clear
+- Persist numeric pricing weights, closed rate-period IDs and the validated
+  context-rule shape alongside model counters. Use the manufacturer's schedule
+  at each usage event, never the scan time or the relay invoice. Keep original
+  timestamps through mirror correction. UTC-day buckets can recover rates only
+  when the entire day has one price. A timed replay can fill missing weights
+  without changing Tokens, ledger generation or usage adapter version. Keep
+  unresolvable amounts separate from known subtotals. Do not invent a short/long
+  distribution or use current prices for undated time-sensitive records. A price refresh cannot clear
   compatible stored aggregates merely because their source directories are
   unavailable.
-- Vendor Standard rates are API equivalents. DeepSeek uses its explicit peak
-  list basis; do not infer holiday discounts. Disclose regional, accelerated,
+- Vendor Standard rates are API equivalents. DeepSeek lists peak prices and
+  meters dated peak/off-peak periods using the published UTC rules and
+  verified holidays only. Disclose regional, accelerated,
   reseller, tool and timed-cache-storage exclusions. Unpublished cache rates
   display unavailable, not zero. Show sufficient decimal precision for rates.
 
@@ -1278,3 +1265,96 @@ than assuming a launch replaced an older single-instance process.
   their phase across refreshes. Sample acceleration at nonnegative animation
   times within the moving phase; timeline offsets can span multiple cycles.
 - On Windows a topmost bit alone does not establish the pet's order among peers. Check overlapping, visible Codex windows above the pet while the preference is enabled and the pet is visible. Repair only the pet's HWND without activation.
+
+## 2.2.0 continuity, attribution and installation
+
+- Count logged relay traffic once. Provider tables, composition, model
+  cards and combined totals share one read-only projection of actual logs.
+  Neither matching nor manual-only entries contribute. Keep explicitly
+  attributed TokenRouter routes. Case-fold exact slugs, not
+  families. Do not assign a personal supplier to everyone: read bounded,
+  allowlisted usage-attribution.json from the active profile only. Keep
+  uncertain early traffic outside both subscription and relay attribution.
+  Project provider splits without changing saved counters or prices. Conserve
+  integer input, cache, output, reasoning and total micro-USD amounts.
+- Compute TPS only from disjoint timed AgentMessage text segments with explicit
+  content token counts. Ignore tool, wait and reasoning time, and reject
+  segments crossing disconnects or overlapping non-text activity. Never let
+  presentation clocks overwrite measured rates with output divided by wall time.
+- Save palette and custom image settings together but independently. Changing
+  a theme never removes, recolors or re-crops an uploaded image. Check provider
+  drill-through, historical subtotals and billion-scale values in both languages.
+- Measure actual ledger text against its own cell, including 11-digit totals
+  and five-digit USD amounts. Never fit four values into equal quarter widths.
+  Use a single relay icon with stable Roman ordinals across source views; keep
+  manufacturer icons separate. Verify no native chrome on model links, no
+  button shadows, and continuous disclosure motion on reversal and refresh.
+- Size chart tooltips from their contents before clamping the center. On the
+  first and last bars the date or date range and the Token value with unit
+  must remain exactly two unbroken lines, even after repeated pointer moves.
+- Pricing stays a filtered manufacturer grid, never an expandable list. Open
+  one price sheet in the shared modal queue, morphing from its card and back.
+  Check Escape mid-transition, backdrop, pagination and restoring a scrolled
+  card. Automatic focus must not draw a keyboard ring. Keep UI text
+  unselectable, with native editing and Tab navigation available.
+  Keep the price sheet at its final layout size throughout both directions;
+  animate only its clip and translation. Resizing the scrollport made sticky
+  rows and scrollbar gutters jump. The decorative Anthropic stamp belongs
+  only on that manufacturer's card, never in its search key or price table.
+- Keep glass controls stationary. Refract only the backdrop at the rim; press
+  distortion and the damped wave originate at the pointer, never a whole-box
+  scale or a travelling highlight. Stop on hide/blur and honor reduced motion.
+  Opt in tactile controls explicitly; text links, menus, tabs and list rows
+  must not acquire pressure effects just because they are clickable.
+  Size bevel primitives in object bounding box units. Percent-sized feImage
+  maps on a zero-size SVG changed the entire rim on first press in Chromium.
+  Style native selects and their top-layer pickers together. Check real pointer
+  selection and dismiss any open picker before a modal takes focus.
+- An asynchronous input acknowledgement is not a reply. Keep the current
+  task and clock through a question, intermediate final and same-turn reply.
+  Never retain question arguments or answer text. Modern persistent turns
+  need a real terminal before handoff. Keep legacy final-only support.
+- Task tabs and filters must never overlay each other, including after a
+  refresh or a long scroll. Keep per-tab queue positions, equal row heights
+  and a shared controls footer. Two standard rows fit the 1200 x 800 surface.
+- App-server pipe errors, close, write callbacks and timeouts can race. Reject
+  requests belonging to that child once, and never disconnect its replacement.
+  Quota RPC failures can leave a writable but stale connection. Retire that
+  helper, retry offline from 3 to 30 seconds, and let manual refresh supersede
+  a hung read. Ignore stale replies. Auxiliary data must not gate connectivity.
+  Do not suppress unrelated process exceptions.
+- A same-turn context after a provisional final also proves continuation. Allow
+  12 seconds for steering. Retain uncertain rows on temporary gaps and failed
+  reads, freezing elapsed time and excluding them from confirmed concurrency.
+  Persistent turns can be quiet for six hours; normal turns retain 15 minutes.
+  Explicit terminal events take precedence. Never sum conflicting outcome
+  classifications for the same rollout as extra physical turns.
+- Prefer matching monotone turn counters for telemetry. Reasoning is part of
+  output, not an extra cost, Token or speed component. Do not use thread totals
+  as turn totals or a throughput estimate as a speed tier. When a reasoning
+  subcounter is missing or rolls back, extend the prefix only for an exact
+  input/output increment. Mark partial reasoning separately from total usage.
+- Strip only the trailing .zst from compressed rollout identities. Prefer the
+  live plain copy. Bound decoded reads, resume at complete numeric checkpoints,
+  and back off damaged streams. Source enrichment does not start a new ledger
+  generation. Keep the richer committed entry if a replacement is shorter.
+  Only allowlisted authentication evidence establishes subscription use;
+  neither model names nor an OpenAI provider alone establish it. Keep provider
+  secrets, arbitrary provider names and endpoints out of snapshots and IPC.
+- The state worker owns recovery and durable quota writes. Replace top-level
+  values rather than mutating their descendants. Drain pending writes on exit
+  and before installing updates. A recovery cache is disposable: re-hash the
+  primary and each included archive before skipping any reconciliation.
+- Use matching-tag GitHub release notes as bounded text only. Announcements
+  and update checks do not authorize downloads; approval is version-specific.
+  Keep installer SHA-512 and portable SHA-256 verification before handover.
+  Publish release-notes.md as the GitHub release body and embed the same
+  bilingual entries in the updater feed. Describe changes since the previous
+  public release. Keep internal iteration fixes out of the announcements.
+  Bundle the project's MITNC-1.0 LICENSE alongside the app resources and
+  preserve all third-party notices. Use synthetic counts in repository fixtures.
+- NSIS displays real extraction and deletion details. Never invoke the legacy
+  recursive uninstaller during upgrades. Refuse source, reparse and unrelated
+  nonempty destinations. Delete only packaged files and remove empty folders
+  non-recursively, preserving unrelated files and user data. Exercise new
+  installer changes under an isolated app identity, never on a source tree.

@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { selectPortableUpdate, downloadVerified, MonitorUpdater, REPOSITORY } = require('../src/monitor-updater');
 const { ASSET_PREFIX } = require('../src/brand');
+const { releaseNotes } = require('../src/release-notes');
 function release(version, options={}) {
   const name=`${ASSET_PREFIX}-${version}-portable-x64.exe`;
   return {tag_name:`v${version}`,draft:false,prerelease:version.includes('-'),assets:[{name,size:5,digest:'sha256:'+'a'.repeat(64),browser_download_url:`https://github.com/${REPOSITORY}/releases/download/v${version}/${name}`}],...options};
@@ -44,34 +45,57 @@ test('portable checks only fetch metadata, and one matching download click stage
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const candidate = release('2.1.0'), bytes = Buffer.from('hello');
   candidate.assets[0].digest = 'sha256:' + crypto.createHash('sha256').update(bytes).digest('hex');
+  candidate.body = '## 中文\n- 改进下载\n## English\n- Faster downloads\n## Windows x64\n- setup';
   let downloads = 0, saved;
+  const states = [];
   const updater = new MonitorUpdater({
     app: { isPackaged: true, getVersion: () => '2.0.11', getPath: () => root },
     store: { get: () => saved, set: (_, value) => { saved = value; } },
+    notify: state => states.push(state),
     fetchImpl: async url => {
       if (url === candidate.assets[0].browser_download_url) { downloads++; return new Response(bytes); }
-      return new Response(JSON.stringify([candidate]));
+      const manifest = Buffer.from(JSON.stringify([candidate]));
+      const cut = manifest.indexOf('改') + 1;
+      return new Response(new ReadableStream({ start(c) { c.enqueue(manifest.subarray(0, cut)); c.enqueue(manifest.subarray(cut)); c.close(); } }));
     }
   });
   await updater.check(); await updater.check(); await updater.download('2.0.12');
   assert.equal(updater.snapshot().status, 'available'); assert.equal(downloads, 0);
+  assert.deepEqual(updater.snapshot().notes, {zh:['改进下载'],en:['Faster downloads']});
   await Promise.all([updater.download('2.1.0'), updater.download('2.1.0')]);
   assert.equal(downloads, 1); assert.equal(updater.snapshot().status, 'ready'); assert.equal(saved.approved, true);
+  assert.ok(states.some(s => s.status === 'downloading' && s.bytesPerSecond > 0 && s.transferred === 5 && s.total === 5));
 });
 
 test('installer availability requires a matching user download before reporting ready', async () => {
   const installer = new (require('node:events').EventEmitter)();
   let downloads = 0;
   installer.setFeedURL = () => {};
-  installer.checkForUpdates = async () => installer.emit('update-available', { version: '2.1.0' });
-  installer.downloadUpdate = async () => { downloads++; installer.emit('update-downloaded', { version: '2.1.0' }); };
+  const info = {version:'2.1.0', tag:'v2.1.0', files:[{
+    url: ASSET_PREFIX + '-2.1.0-setup-x64.exe', size:1024, sha512:Buffer.alloc(64).toString('base64')
+  }], releaseNotes:'<h2>中文</h2><li>更新 <b>计价</b></li><h2>English</h2><li>Prices &amp; costs</li>'};
+  installer.checkForUpdates = async () => installer.emit('update-available', info);
+  installer.downloadUpdate = async () => {
+    downloads++;
+    installer.emit('download-progress', {bytesPerSecond:128, transferred:512, total:1024, percent:50});
+    assert.equal(updater.snapshot().bytesPerSecond,128);
+    assert.equal(updater.snapshot().percent,50);
+    if (downloads === 1) throw Error('connection lost');
+    installer.emit('update-downloaded', { version: '2.1.0' });
+  };
   const updater = new MonitorUpdater({ app: { isPackaged: true, getVersion: () => '2.0.11', getPath: () => os.tmpdir() }, store: {} });
   updater.configureInstaller(installer);
   await updater.check(); await updater.download('2.0.12');
   assert.equal(installer.autoDownload, false); assert.equal(installer.autoInstallOnAppQuit, false);
   assert.equal(downloads, 0); assert.equal(updater.snapshot().status, 'available');
+  assert.deepEqual(updater.snapshot().notes, {zh:['更新 计价'],en:['Prices & costs']});
+  assert.equal(releaseNotes([{version:'1.0.0',note:'wrong'}],info.version), null);
   await updater.download('2.1.0');
-  assert.equal(downloads, 1); assert.equal(updater.snapshot().status, 'ready');
+  assert.equal(updater.snapshot().downloadFailed, true);
+  await updater.download('2.1.0');
+  assert.equal(downloads, 2); assert.equal(updater.snapshot().status, 'ready');
+  installer.emit('download-progress', {percent:0});
+  assert.equal(updater.snapshot().percent,100);
 });
 
 test('portable handover replaces atomically with a backup and rejects a changed staged file', {skip:process.platform!=='win32'}, t=>{

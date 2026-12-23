@@ -1,3 +1,5 @@
+const { sourceKey } = require("./usage-source");
+const { periodAmounts } = require("./price-periods");
 const { normalizeDailyBuckets } = require("./token-usage");
 
 const count = value => Number.isFinite(value) && value >= 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(value)) : 0;
@@ -16,15 +18,22 @@ function sumUnattributed(rows) {
 function combineProjectedModels(collections) {
   const grouped = new Map();
   for (const models of collections) for (const model of models) {
-    const target = grouped.get(model.model) || { ...model,
+    const target = grouped.get(sourceKey(model)) || { ...model,
       ...Object.fromEntries(TOKEN_KEYS.map(key => [key, 0])), estimatedCostUsd: 0,
-      priced: false, pricingPartial: false, accountCalibrated: false, pricingUnits: null };
+      priced: false, pricingPartial: false, accountCalibrated: false, pricingUnits: null, periodUnits: undefined, ratePeriods: [], rateCosts: {} };
     for (const key of TOKEN_KEYS) target[key] += count(model[key]);
     const priced = model.priced && Number.isFinite(model.estimatedCostUsd);
+    for (const id of model.ratePeriods || Object.keys(model.periodUnits || {})) {
+      if (!target.ratePeriods.includes(id)) target.ratePeriods.push(id);
+    }
+    if (priced) for (const [id, amount] of Object.entries(periodAmounts(model))) {
+      target.rateCosts[id] = (target.rateCosts[id] || 0) + amount;
+    }
+    target.pricingPartial ||= Boolean(model.pricingPartial);
     if (priced) { target.estimatedCostUsd += model.estimatedCostUsd; target.priced = true; }
     else if (model.inputTokens || model.outputTokens) target.pricingPartial = true;
     target.accountCalibrated ||= Boolean(model.accountCalibrated);
-    grouped.set(model.model, target);
+    grouped.set(sourceKey(model), target);
   }
   return [...grouped.values()].map(model => ({ ...model,
     estimatedCostUsd: model.priced ? rounded(model.estimatedCostUsd) : null,
@@ -62,12 +71,18 @@ function scaledModel(model, factor, allocatedInput) {
 
 function undatedModels(snapshot) {
   const dated = combineProjectedModels(snapshot.dailyUsage.map(row => row.models));
-  const byName = new Map(dated.map(model => [model.model, model]));
+  const byName = new Map(dated.map(model => [sourceKey(model), model]));
   return snapshot.models.map(model => {
-    const known = byName.get(model.model) || {};
-    return { ...model, ...Object.fromEntries(TOKEN_KEYS.map(key => [key, Math.max(0, count(model[key]) - count(known[key]))])),
+    const known = byName.get(sourceKey(model)) || {};
+    const remainder = { ...model, ...Object.fromEntries(TOKEN_KEYS.map(key => [key, Math.max(0, count(model[key]) - count(known[key]))])),
       estimatedCostUsd: model.priced && Number.isFinite(model.estimatedCostUsd)
         ? Math.max(0, model.estimatedCostUsd - (known.estimatedCostUsd || 0)) : null };
+    if (model.periodPending && known.priced) {
+      remainder.priced = false;
+      remainder.estimatedCostUsd = null;
+      remainder.periodUnits = undefined;
+    }
+    return remainder;
   }).filter(model => model.inputTokens || model.outputTokens || model.requestCount);
 }
 
@@ -77,8 +92,8 @@ function calibrateCostSnapshot(snapshot, accountUsage, isNativeModel) {
   const rows = [];
   let adjusted = 0, matchedDays = 0, uncoveredDays = 0, nativeDatedInput = 0;
   for (const row of snapshot.dailyUsage) {
-    const native = row.models.filter(model => isNativeModel(model.model));
-    const independent = row.models.filter(model => !isNativeModel(model.model));
+    const native = row.models.filter(model => isNativeModel(model));
+    const independent = row.models.filter(model => !isNativeModel(model));
     const input = native.reduce((sum, model) => sum + model.inputTokens, row.unattributedInputTokens || 0);
     nativeDatedInput += input;
     // A missing official date is unknown coverage, not a zero-use day.
@@ -108,7 +123,7 @@ function calibrateCostSnapshot(snapshot, accountUsage, isNativeModel) {
   const models = combineProjectedModels([...rows.map(row => row.models), undatedModels(snapshot)]);
   const unattributed = sumUnattributed([...rows, undatedUnattributed]);
   const calibratedInput = models.reduce((sum, model) => sum + model.inputTokens, unattributed.unattributedInputTokens);
-  const independentInput = models.filter(model => !isNativeModel(model.model)).reduce((sum, model) => sum + model.inputTokens, 0);
+  const independentInput = models.filter(model => !isNativeModel(model)).reduce((sum, model) => sum + model.inputTokens, 0);
   const datedInput = snapshot.dailyUsage.reduce((sum, row) => sum + row.models.reduce((total, model) => total + model.inputTokens,
     row.unattributedInputTokens || 0), 0);
   return { ...snapshot, models, dailyUsage: rows, ...unattributed,

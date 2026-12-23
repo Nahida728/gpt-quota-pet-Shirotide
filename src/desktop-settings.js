@@ -1,5 +1,6 @@
+const { defaultTheme, normalizeTheme } = require("./appearance-themes");
 const DEFAULT_SIZE = Object.freeze({ width: 1200, height: 800 });
-const DEFAULT_APPEARANCE = Object.freeze({ fit: "contain", x: 50, y: 50, zoom: 100, blur: 0, veil: 18, cardOpacity: 80, reducedTransparency: false, allowUpscale: false });
+const DEFAULT_APPEARANCE = Object.freeze({ theme: defaultTheme, fit: "contain", x: 50, y: 50, zoom: 100, blur: 0, veil: 18, cardOpacity: 80, reducedTransparency: false, allowUpscale: false });
 
 function bounded(value, fallback, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, Number.isFinite(value) ? value : fallback));
@@ -8,6 +9,7 @@ function bounded(value, fallback, minimum, maximum) {
 function normalizeAppearance(value = {}) {
   if (!value || typeof value !== "object") value = {};
   return {
+    theme: normalizeTheme(value.theme),
     fit: ["contain", "cover", "actual"].includes(value.fit) ? value.fit : "contain",
     x: bounded(value.x, 50, 0, 100), y: bounded(value.y, 50, 0, 100),
     zoom: bounded(value.zoom, 100, 100, 200), blur: bounded(value.blur, 0, 0, 24),

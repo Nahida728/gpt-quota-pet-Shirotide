@@ -42,12 +42,15 @@ test("goal handoff follows the goal transition and a resumed interruption never 
   raw.tasks=[]; raw.terminalTasks=[archived,terminal(step,"completed"),terminal(free,"manual-interrupted")];
   const between=await service.readActiveTasks(103000);
   assert.equal(between.pendingTasks.length,0);
+  assert.deepEqual(between.tasks.map(task => [task.id, task.awaitingEvidence, task.elapsedSeconds]), [["free", true, 11]]);
+  assert.equal(between.count, 0);
   assert.deepEqual(between.nestedSteps.map(task=>task.id),["step"]);
   assert.equal(between.latestTask.telemetry.serviceTier,"Fast");
   assert.equal(between.latestTask.telemetry.reasoningEffort,"persistent");
   raw.tasks=[{...free,id:"next",continuationOf:"free",startedAt:104}];
   const resumed=await service.readActiveTasks(119000);
   assert.equal(resumed.pendingTasks.length,0);
+  assert.deepEqual(resumed.tasks.map(task => task.id), ["next"]);
   raw.goals=[{...goal,goalStatus:"complete",goalUpdatedAtMs:120000}];
   const handoff = (await service.readActiveTasks(121000)).pendingTasks;
   assert.deepEqual(handoff.map(t=>t.id),["goal:g"]);
@@ -101,6 +104,16 @@ test("malformed app-server Reserve data falls back to its independent official b
   assert.equal(reserveReads, 1);
   assert.equal(result.data.reserve.remainingPercent, 40);
   assert.equal(result.data.windows.weekly.remainingPercent, 80);
+  let release;
+  service.reserveReader.read = () => new Promise(resolve => { release = resolve; });
+  const supplement = new Promise(resolve => { service.onSupplement = resolve; });
+  const quick = await service.read({ forceCheckpoints: true });
+  assert.equal(quick.online, true);
+  assert.equal(quick.data.windows.weekly.remainingPercent, 80);
+  release(independent);
+  const complete = await supplement;
+  assert.equal(complete.checkedAt, quick.checkedAt);
+  assert.equal(complete.data.reserve.remainingPercent, 40);
   service.dispose();
 });
 
@@ -188,6 +201,10 @@ test("truncated scans deliver explicit handoffs without treating absent tasks as
   raw = { ...raw, truncated: true, tasks: [], terminalTasks: [completed, short] };
   const result = await service.readActiveTasks(105000);
   assert.deepEqual(result.pendingTasks.map(turn => turn.id), ["observed", "between-polls"]);
+  assert.equal(result.tasks[0].id, other.id);
+  assert.equal(result.tasks[0].awaitingEvidence, true);
+  assert.equal(result.tasks[0].elapsedSeconds, 9);
+  assert.equal(result.count, 0);
   raw = { ...raw, terminalTasks: [] };
   const next = await service.readActiveTasks(110000);
   assert.equal(next.pendingTasks.length, 0);
@@ -284,6 +301,7 @@ test("emits an abnormal-interruption handoff once without extending its last kno
   tasks = [];
   const missing = await service.readActiveTasks(110_000);
   assert.equal(missing.pendingTasks.length, 0);
+  assert.equal(missing.tasks[0].awaitingEvidence, true);
   const completed = await service.readActiveTasks(112_000);
   assert.equal(completed.pendingTasks.length, 1);
   assert.equal(completed.completedTasks.length, 1);
@@ -603,7 +621,9 @@ test("returns normalized account token usage and retains it when only the usage 
         scanned: true,
         schemaVersion: 7,
         usageAdapterVersion: 3,
-        dailyUsage: [],
+        dailyUsage: [{ date: "2026-09-07", models: [{
+          model: "gpt-5.6-sol", inputTokens: 1000, cachedInputTokens: 800, outputTokens: 50
+        }] }],
         pricingDate: "2026-09-07",
         models: [{
           model: "gpt-5.6-sol",

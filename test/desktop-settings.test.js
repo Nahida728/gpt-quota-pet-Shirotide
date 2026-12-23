@@ -37,6 +37,7 @@ test("settings migration preserves user preferences and never promotes old small
 });
 test("untrusted appearance values have bounded fallbacks",()=>{
   assert.equal(normalizeAppearance(null).fit,"contain");
+  assert.equal(normalizeAppearance({ theme: "__proto__" }).theme, "arctic");
   const appearance=normalizeAppearance({x:Infinity,y:-200,zoom:999,cardOpacity:0,blur:90,fit:"url(file)",reducedTransparency:"yes"});
   assert.equal(appearance.x,50);assert.equal(appearance.y,0);assert.equal(appearance.zoom,200);assert.equal(appearance.blur,24);assert.equal(appearance.cardOpacity,60);assert.equal(appearance.reducedTransparency,false);
 });

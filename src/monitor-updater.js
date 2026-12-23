@@ -6,8 +6,15 @@ const { spawn } = require('node:child_process');
 const semver = require('semver');
 
 const { REPOSITORY, ASSET_PREFIX } = require('./brand');
-const RELEASES_API = `https://api.github.com/repos/${REPOSITORY}/releases?per_page=30`;
+const { readReleases, RELEASES_API, releaseNotes } = require('./release-notes');
 const MAX_DOWNLOAD_BYTES = 384 * 1024 * 1024;
+const NO_PROGRESS = { percent: 0, bytesPerSecond: 0, transferred: 0, total: 0 };
+
+function progress({ percent, bytesPerSecond, transferred, total }) {
+  const count = value => Number.isFinite(value) && value > 0 ? Math.min(Math.floor(value), Number.MAX_SAFE_INTEGER) : 0;
+  return { percent: Math.min(100, count(percent)), bytesPerSecond: count(bytesPerSecond),
+    transferred: count(transferred), total: count(total) };
+}
 
 function selectPortableUpdate(releases, currentVersion) {
   if (!semver.valid(currentVersion) || !Array.isArray(releases)) return null;
@@ -22,7 +29,7 @@ function selectPortableUpdate(releases, currentVersion) {
     const expectedUrl = `https://github.com/${REPOSITORY}/releases/download/v${version}/${name}`;
     if (asset?.browser_download_url !== expectedUrl || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || '') ||
         !Number.isSafeInteger(asset.size) || asset.size <= 0 || asset.size > MAX_DOWNLOAD_BYTES) continue;
-    return { version, url: expectedUrl, sha256: asset.digest.slice(7), size: asset.size };
+    return { version, url: expectedUrl, sha256: asset.digest.slice(7), size: asset.size, notes: releaseNotes(release.body, version) };
   }
   return null;
 }
@@ -38,14 +45,20 @@ async function downloadVerified(update, destination, fetchImpl, onProgress = () 
   if (!response.ok || !response.body || Number(response.headers.get('content-length') || 0) > MAX_DOWNLOAD_BYTES) throw new Error('DOWNLOAD_FAILED');
   const handle = await fsp.open(destination + '.partial', 'w', 0o600);
   const hash = crypto.createHash('sha256');
-  let bytes = 0, lastProgress = 0;
+  let bytes = 0, lastProgress = performance.now(), lastBytes = 0;
   try {
     for await (const chunk of response.body) {
       bytes += chunk.length;
       if (bytes > MAX_DOWNLOAD_BYTES || bytes > update.size) throw new Error('INVALID_SIZE');
       hash.update(chunk);
       await handle.writeFile(chunk);
-      if (Date.now() - lastProgress >= 500) { onProgress(Math.floor(bytes / update.size * 100)); lastProgress = Date.now(); }
+      const now = performance.now();
+      if (now - lastProgress >= 500 || bytes === update.size) {
+        const rate = (bytes - lastBytes) * 1000 / Math.max(1, now - lastProgress);
+        onProgress(progress({ percent: bytes / update.size * 100, bytesPerSecond: rate, transferred: bytes, total: update.size }));
+        lastProgress = now;
+        lastBytes = bytes;
+      }
     }
     if (bytes !== update.size || hash.digest('hex') !== update.sha256) throw new Error('INVALID_DIGEST');
     await handle.sync();
@@ -56,18 +69,38 @@ async function downloadVerified(update, destination, fetchImpl, onProgress = () 
   }
   await handle.close();
   await fsp.rename(destination + '.partial', destination);
-  onProgress(100);
 }
 
 class MonitorUpdater {
   constructor({ app, store, fetchImpl = fetch, notify = () => {}, idle = () => false, prepareQuit = async () => {} }) {
     Object.assign(this, { app, store, fetchImpl, notify, idle, prepareQuit });
-    this.state = { status: app.isPackaged ? 'idle' : 'development', currentVersion: app.getVersion(), version: null, percent: 0 };
+    this.state = { status: app.isPackaged ? 'idle' : 'development', currentVersion: app.getVersion(),
+      version: null, revision: 0, notes: null, ...NO_PROGRESS };
     this.portableTarget = process.env.PORTABLE_EXECUTABLE_FILE ? path.resolve(process.env.PORTABLE_EXECUTABLE_FILE) : null;
     this.directory = path.join(app.getPath('userData'), 'monitor-updates');
   }
   snapshot() { return { ...this.state }; }
-  publish(values) { Object.assign(this.state, values); this.notify(this.snapshot()); }
+  publish(values) {
+    if (this.disposed) return;
+    Object.assign(this.state, values);
+    this.state.revision++;
+    this.notify(this.snapshot());
+  }
+  announce(version, notes, size = 0, lookup = false) {
+    const notesPending = !notes && lookup;
+    this.publish({ status: 'available', version, notes, ...NO_PROGRESS, total: size, notesPending });
+    if (notesPending) this.loadNotes(version);
+  }
+  async loadNotes(version) {
+    let notes = null;
+    try {
+      const release = await readReleases(this.fetchImpl, version);
+      if (!release.draft && release.tag_name === 'v' + version && (!release.prerelease || semver.prerelease(this.app.getVersion()))) {
+        notes = releaseNotes(release.body, version);
+      }
+    } catch { /* Notes are optional; the verified asset remains available. */ }
+    if (this.state.version === version && !this.state.notes) this.publish({ notes, notesPending: false });
+  }
   start() {
     if (!this.app.isPackaged) return;
     if (!this.portableTarget) this.configureInstaller();
@@ -88,17 +121,32 @@ class MonitorUpdater {
     autoUpdater.setFeedURL({ provider: 'github', owner, repo, private: false });
     autoUpdater.on('update-available', info => {
       const version = semver.valid(info.version);
-      if (version && semver.gt(version, this.app.getVersion())) this.publish({ status: 'available', version, percent: 0 });
+      const file = info.files?.[0];
+      if (!version || !semver.gt(version, this.app.getVersion()) || info.draft ||
+          (!autoUpdater.allowPrerelease && (info.prerelease || semver.prerelease(version))) ||
+          (info.tag != null && info.tag !== 'v' + version) ||
+          (info.files != null && (info.files.length !== 1 || file?.url !== `${ASSET_PREFIX}-${version}-setup-x64.exe` ||
+            !/^[A-Za-z0-9+/]{86}==$/.test(file.sha512) || !(file.size > 0 && file.size <= MAX_DOWNLOAD_BYTES)))) {
+        this.publish({ status: 'error', version: null, notes: null });
+        return;
+      }
+      this.announce(version, releaseNotes(info.releaseNotes, version), file?.size || 0, true);
     });
-    autoUpdater.on('update-not-available', () => this.publish({ status: 'current', version: null, percent: 0 }));
-    autoUpdater.on('download-progress', info => this.publish({ status: 'downloading', percent: Math.max(0, Math.min(100, Math.floor(info.percent))) }));
-    autoUpdater.on('update-downloaded', info => {
-      if (this.approvedVersion === semver.valid(info.version)) {
-        autoUpdater.autoInstallOnAppQuit = true;
-        this.publish({ status: 'ready', version: this.approvedVersion, percent: 100 });
+    autoUpdater.on('update-not-available', () => this.publish({ status: 'current', version: null, notes: null, ...NO_PROGRESS }));
+    autoUpdater.on('download-progress', info => {
+      if (this.state.status === 'downloading' && this.approvedVersion === this.state.version) {
+        this.publish(progress({ ...info, total: info.total || this.state.total }));
       }
     });
-    autoUpdater.on('error', () => { if (this.state.status !== 'ready') this.publish({ status: 'error' }); });
+    autoUpdater.on('update-downloaded', info => {
+      if (this.state.status === 'downloading' && this.approvedVersion === semver.valid(info.version)) {
+        autoUpdater.autoInstallOnAppQuit = true;
+        this.publish({ status: 'ready', version: this.approvedVersion, percent: 100, bytesPerSecond: 0 });
+      }
+    });
+    autoUpdater.on('error', () => {
+      if (this.state.status === 'checking') this.publish({ status: 'error' });
+    });
   }
   async check() {
     if (!this.app.isPackaged || this.installing || this.downloading || this.state.status === 'downloading' || this.state.status === 'ready') return this.snapshot();
@@ -107,7 +155,7 @@ class MonitorUpdater {
     return this.inFlight;
   }
   async performCheck() {
-    this.publish({ status: 'checking', downloadFailed: false });
+    this.publish({ status: 'checking', downloadFailed: false, version: null, notes: null, notesPending: false, ...NO_PROGRESS });
     try {
       if (this.installer) { await this.installer.checkForUpdates(); return this.snapshot(); }
       await fsp.mkdir(this.directory, { recursive: true });
@@ -121,20 +169,16 @@ class MonitorUpdater {
       if (saved?.approved === true && semver.valid(saved.version) && semver.gt(saved.version, this.app.getVersion())) {
         const file = path.join(this.directory, `${saved.version}.exe`);
         if (/^[a-f0-9]{64}$/.test(saved.sha256 || '') && await fileDigest(file).catch(() => null) === saved.sha256) {
-          this.ready = { ...saved, file }; this.publish({ status: 'ready', version: saved.version, percent: 100 }); return this.snapshot();
+          this.ready = { ...saved, file };
+          this.publish({ status: 'ready', version: saved.version, percent: 100, notesPending: true });
+          this.loadNotes(saved.version);
+          return this.snapshot();
         }
       }
-      const response = await this.fetchImpl(RELEASES_API, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'codex-quota-monitor' }, signal: AbortSignal.timeout(20000) });
-      if (!response.ok || !response.body) throw new Error('CHECK_FAILED');
-      let body = '', length = 0;
-      for await (const chunk of response.body) {
-        length += chunk.length; if (length > 2 * 1024 * 1024) throw new Error('INVALID_MANIFEST');
-        body += Buffer.from(chunk).toString('utf8');
-      }
-      const update = selectPortableUpdate(JSON.parse(body), this.app.getVersion());
+      const update = selectPortableUpdate(await readReleases(this.fetchImpl), this.app.getVersion());
       this.candidate = update;
       if (!update) { this.publish({ status: 'current', version: null, percent: 0 }); return this.snapshot(); }
-      this.publish({ status: 'available', version: update.version, percent: 0 });
+      this.announce(update.version, update.notes, update.size, true);
     } catch { if (this.state.status !== 'ready') this.publish({ status: 'error' }); }
     return this.snapshot();
   }
@@ -144,7 +188,7 @@ class MonitorUpdater {
     if (!this.app.isPackaged || this.state.status !== 'available' ||
         !version || this.state.version !== version) return this.snapshot();
     this.approvedVersion = version;
-    this.publish({ status: 'downloading', percent: 0, downloadFailed: false });
+    this.publish({ status: 'downloading', percent: 0, transferred: 0, bytesPerSecond: 0, downloadFailed: false });
     this.downloading = this.performDownload(version).finally(() => { this.downloading = null; });
     return this.downloading;
   }
@@ -157,14 +201,15 @@ class MonitorUpdater {
         if (update?.version !== version) throw new Error('STALE_VERSION');
         const file = path.join(this.directory, `${version}.exe`);
         if (await fileDigest(file).catch(() => null) !== update.sha256) {
-          await downloadVerified(update, file, this.fetchImpl, percent => this.publish({ percent }));
+          await downloadVerified(update, file, this.fetchImpl, values => this.publish(values));
         }
         this.store.set('monitorReadyUpdate', { version, sha256: update.sha256, approved: true });
         this.ready = { ...update, file };
-        this.publish({ status: 'ready', percent: 100 });
+        this.publish({ status: 'ready', percent: 100, bytesPerSecond: 0 });
       }
     } catch {
-      this.publish({ status: 'available', downloadFailed: true, percent: 0 });
+      this.approvedVersion = null;
+      this.publish({ status: 'available', downloadFailed: true, percent: 0, bytesPerSecond: 0, transferred: 0 });
     }
     return this.snapshot();
   }
@@ -193,6 +238,6 @@ class MonitorUpdater {
       return true;
     } catch { this.installing = false; this.publish({ status: 'error' }); return false; }
   }
-  dispose() { for (const timer of [this.startTimer, this.checkTimer, this.applyTimer]) clearTimeout(timer); }
+  dispose() { this.disposed = true; for (const timer of [this.startTimer, this.checkTimer, this.applyTimer]) clearTimeout(timer); }
 }
 module.exports = { MonitorUpdater, selectPortableUpdate, downloadVerified, REPOSITORY, RELEASES_API, MAX_DOWNLOAD_BYTES };

@@ -27,6 +27,7 @@ function tokenCount({
 }) {
   return JSON.stringify({
     type: "event_msg",
+    timestamp: "2026-08-12T02:00:00Z",
     payload: {
       type: "token_count",
       info: {
@@ -198,7 +199,7 @@ test("prices cached, uncached, cache-write, output, and long-context tokens", ()
     outputTokens: 10_000
   });
   assert.equal(regular.isLongContext, true);
-  assert.equal(regular.cost, 2.74);
+  assert.equal(regular.cost, 3.5);
 
   const short = calculateUsageCost("gpt-5.6-terra", {
     inputTokens: 100_000,
@@ -353,7 +354,7 @@ test("official account calibration does not discard Codex++ third-party usage", 
   assert.equal(normalized.calibrationAdjustedInputTokens, 500);
 });
 
-test("retains the last normalized local cost snapshot after a scan failure", () => {
+test("retains undated historical evidence without treating it as a current-rate quote", () => {
   const live = normalizeCodexCostUsageResult({
     scanned: true,
     schemaVersion: 7,
@@ -385,7 +386,10 @@ test("retains the last normalized local cost snapshot after a scan failure", () 
   }, 200);
   assert.equal(cached.available, true);
   assert.equal(cached.cached, true);
-  assert.equal(cached.models[0].estimatedCostUsd, 0.24);
+  assert.equal(live.persistence.tokenCostSnapshot.models[0].retainedCostUsd, 0.305);
+  assert.equal(cached.models[0].inputTokens, 100000);
+  assert.equal(cached.models[0].estimatedCostUsd, null);
+  assert.equal(cached.models[0].pricingPending, true);
 });
 
 test("reuses a recent persisted scan instead of repeatedly walking large rollout files", async () => {
@@ -594,9 +598,9 @@ test("rebuilds an old aggregate instead of keeping it as a permanent floor", asy
   }).read(1_000, previous);
   const normalized = normalizeCodexCostUsageResult(raw, { tokenCostSnapshot: previous }, 1_000);
 
-  assert.equal(raw.estimatedCostUsd, 0.24);
+  assert.equal(raw.estimatedCostUsd, 0.305);
   assert.equal(raw.schemaVersion, 7);
-  assert.equal(normalized.estimatedCostUsd, 0.24);
+  assert.equal(normalized.estimatedCostUsd, 0.305);
   assert.equal(normalized.rolloutIndex, undefined);
   assert.equal(normalized.persistence.tokenCostSnapshot.rolloutIndex.length, 1);
   assert.equal(
@@ -668,7 +672,7 @@ test("does not merge incompatible archived aggregates into the current ledger", 
   assert.equal(reconciled.schemaVersion, 7);
   assert.equal(reconciled.models.length, 1);
   assert.equal(reconciled.models[0].model, "gpt-5.6-sol");
-  assert.equal(reconciled.estimatedCostUsd, 0.24);
+  assert.equal(reconciled.estimatedCostUsd, 0.305);
   assert.equal(reconciled.hasUnattributedUsage, false);
 });
 
@@ -701,7 +705,7 @@ test("legacy calibration adjusts native allocation while retaining raw ledger co
   assert.equal(result.models[0].inputTokens, 100_000);
   assert.equal(result.models[0].cachedInputTokens, 80_000);
   assert.equal(result.models[0].requestCount, 10);
-  assert.equal(result.estimatedCostUsd, 0.132);
+  assert.equal(result.estimatedCostUsd, 0.17);
   assert.equal(result.calibrationAdjustedInputTokens, 100_000);
   assert.equal(result.officialUnmappedInputTokens, 0);
   assert.equal(result.persistence.tokenCostSnapshot.models[0].inputTokens, 200_000);

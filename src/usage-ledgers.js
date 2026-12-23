@@ -1,7 +1,5 @@
-// Two accounting views shared by the main process (validation) and renderer.
-// Official: account Token total priced at the blended rate of locally priced
-// native OpenAI calls. Combined: that same Codex basis plus user-attributed
-// local third-party calls and separately entered manual additions.
+// The provider table, model cards and combined total project the same snapshot.
+// Legacy manual records are never read, added to or written by the live ledger.
 (function exposeUsageLedgers(root) {
   const MAX_ENTRIES = 500;
   const MAX_TOKENS = 1e15;
@@ -14,6 +12,11 @@
     "qwen/qwen3.8-max-free": "TokenRouter",
     "glm-5.3-flash": "TokenRouter"
   });
+  const GATEWAYS = Object.freeze({
+    tokenrouter: "TokenRouter", openrouter: "OpenRouter", "4router": "4Router", muzeai: "Muze AI",
+    custom: "Other relays"
+  });
+  const nameKey = value => String(value ?? "").trim().toLowerCase();
   const UNITS = { k: 1e3, m: 1e6, b: 1e9, g: 1e9, t: 1e12, "千": 1e3, "万": 1e4, "百万": 1e6, "亿": 1e8 };
 
   const finite = value => Number.isFinite(value) ? value : null;
@@ -147,32 +150,137 @@
   }
 
   function isNativeModel(model) {
-    return !observedProvider(model?.model) && (model?.pricing?.vendor === "OpenAI" || Boolean(model?.accountCalibrated));
+    return ["openai", "subscription", "legacy"].includes(routeOf(model)) &&
+      (model?.pricing?.vendor === "OpenAI" || Boolean(model?.accountCalibrated));
   }
 
   function observedProvider(model) {
-    const key = String(model ?? "").trim().toLowerCase();
+    const key = nameKey(model);
     return Object.hasOwn(OBSERVED_PROVIDERS, key) ? OBSERVED_PROVIDERS[key] : null;
   }
 
-  function observedEntries(cost = {}) {
+  function routeOf(model) {
+    if (observedProvider(model?.model)) return "tokenrouter";
+    return model?.billingRoute || model?.usageSource || "legacy";
+  }
+
+  // Only known model slugs and closed provider IDs can cross the settings bridge.
+  function normalizeAttribution(value, catalog) {
+    const rules = {};
+    if (value?.version !== 1 || !value.custom || typeof value.custom !== "object") return rules;
+    for (const [key, rule] of Object.entries(value.custom)) {
+      const model = nameKey(key);
+      if (!Object.hasOwn(catalog, model)) continue;
+      if (typeof rule === "string" && (rule === "unconfirmed" || Object.hasOwn(GATEWAYS, rule))) {
+        rules[model] = rule;
+      } else if (typeof rule?.first === "string" && typeof rule.rest === "string" &&
+          Object.hasOwn(GATEWAYS, rule.first) && Object.hasOwn(GATEWAYS, rule.rest) && rule.first !== rule.rest &&
+          Number.isSafeInteger(rule.tokens) && rule.tokens > 0 && rule.tokens <= MAX_TOKENS) {
+        rules[model] = { first: rule.first, rest: rule.rest, tokens: rule.tokens };
+      }
+    }
+    return rules;
+  }
+
+  // Split the aggregate, never its original per-call pricing. Output is the
+  // remainder so each provider gets its exact Token budget after rounding.
+  function allocateCustom(row, rule) {
+    const input = sum([row], "inputTokens"), output = sum([row], "outputTokens");
+    const total = input + output;
+    const first = Math.min(rule.tokens, total);
+    const weights = [first, total - first];
+    const inputs = splitWeighted(input, weights);
+    const outputs = weights.map((tokens, i) => tokens - inputs[i]);
+    const cached = splitWeighted(Math.min(input, sum([row], "cachedInputTokens")), inputs);
+    const writes = splitWeighted(Math.min(input - cached[0] - cached[1], sum([row], "cacheWriteInputTokens")),
+      inputs.map((amount, i) => amount - cached[i]));
+    const longWrites = splitWeighted(Math.min(writes[0] + writes[1], sum([row], "cacheWriteLongInputTokens")), writes);
+    const reasoning = splitWeighted(Math.min(output, sum([row], "reasoningOutputTokens")), outputs);
+    const requests = splitWeighted(row.requestCount, weights);
+    const longRequests = splitWeighted(row.longContextRequests, requests);
+    const costs = splitWeighted(row.estimatedCostUsd, weights, 1e6);
+    return [rule.first, rule.rest].flatMap((billingRoute, i) => weights[i] ? [{
+      ...row, billingRoute, allocated: true, inputTokens: inputs[i], outputTokens: outputs[i],
+      rateCosts: Object.fromEntries(Object.entries(row.rateCosts || {}).map(([id, amount]) =>
+        [id, splitWeighted(amount, weights, 1e6)[i]])),
+      requestCount: requests[i], longContextRequests: longRequests[i],
+      cachedInputTokens: cached[i], cacheWriteInputTokens: writes[i], cacheWriteLongInputTokens: longWrites[i],
+      reasoningOutputTokens: Number.isFinite(row.reasoningOutputTokens) ? reasoning[i] : null,
+      cacheHitRate: inputs[i] ? cached[i] / inputs[i] * 100 : 0, estimatedCostUsd: costs[i]
+    }] : []);
+  }
+
+  function sourceRows(cost, rules = {}) {
     if (!cost?.available || !Array.isArray(cost.models)) return [];
-    return cost.models.filter(model => observedProvider(model?.model)).map(model => {
-      const inputTokens = sum([model], "inputTokens"), outputTokens = sum([model], "outputTokens");
-      const priced = Boolean(model.priced) && Number.isFinite(model.estimatedCostUsd);
-      return { provider: observedProvider(model.model), model: model.model,
-        inputTokens, cachedInputTokens: Math.min(inputTokens, sum([model], "cachedInputTokens")), outputTokens,
-        totalTokens: inputTokens + outputTokens, priced, partial: !priced,
-        estimatedCostUsd: priced ? model.estimatedCostUsd : null, estimated: false, cacheEstimated: false,
-        costEstimated: true, readOnly: true, source: "local" };
+    return cost.models.flatMap(row => {
+      const key = nameKey(row?.model);
+      if (!key || key === "unknown") return [];
+      if (routeOf(row) !== "custom" || !Object.hasOwn(rules, key)) return [row];
+      const rule = rules[key];
+      return typeof rule === "string" ? [{ ...row, billingRoute: rule }] : allocateCustom(row, rule);
     });
   }
 
-  function modelStatus(model) {
-    if (model.priced) return "priced";
-    if (model.missingPriceComponents?.length) return "rate";
-    return model.pricingPending ? "pending" : "unpriced";
+  function isGateway(row) {
+    return Object.hasOwn(GATEWAYS, routeOf(row));
   }
+
+  // Older rollouts can use different source labels for the same confirmed
+  // route. Sum their already-priced calls, never price an aggregate as a call.
+  function gatewayEntries(models) {
+    const groups = new Map();
+    for (const row of models) {
+      if (!isGateway(row)) continue;
+      const route = routeOf(row);
+      const key = route + "|" + nameKey(row.model);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const entries = [];
+    for (const rows of groups.values()) {
+      const route = routeOf(rows[0]);
+      const inputTokens = sum(rows, "inputTokens"), outputTokens = sum(rows, "outputTokens");
+      const totalTokens = inputTokens + outputTokens;
+      if (!totalTokens) continue;
+      const cachedInputTokens = Math.min(inputTokens, sum(rows, "cachedInputTokens"));
+      const priced = rows.filter(row => row.priced && Number.isFinite(row.estimatedCostUsd));
+      const partial = priced.length !== rows.length || rows.some(row => row.pricingPartial);
+      const ratePeriods = [...new Set(rows.flatMap(row => row.ratePeriods || []))];
+      const known = field => rows.every(row => Number.isFinite(row[field])) ? sum(rows, field) : null;
+      entries.push({
+        provider: GATEWAYS[route], route, billingRoute: route, model: rows[0].model,
+        allocated: rows.some(row => row.allocated), readOnly: true,
+        inputTokens, cachedInputTokens, outputTokens, totalTokens,
+        cacheWriteInputTokens: sum(rows, "cacheWriteInputTokens"),
+        cacheWriteLongInputTokens: sum(rows, "cacheWriteLongInputTokens"),
+        reasoningOutputTokens: known("reasoningOutputTokens"),
+        requestCount: known("requestCount"), longContextRequests: known("longContextRequests"),
+        cacheHitRate: inputTokens ? cachedInputTokens / inputTokens * 100 : 0,
+        pricing: rows.find(row => row.pricing)?.pricing,
+        ratePeriods,
+        rateCosts: Object.fromEntries(ratePeriods.map(id => [id, round6(sum(priced.map(row => row.rateCosts), id))])),
+        priced: priced.length > 0, partial, pricingPending: rows.some(row => row.pricingPending),
+        missingPriceComponents: [...new Set(rows.flatMap(row => row.missingPriceComponents || []))],
+        estimatedCostUsd: priced.length ? round6(sum(priced, "estimatedCostUsd")) : null
+      });
+    }
+    return entries;
+  }
+
+  function providerGroups(entries) {
+    const providers = new Map();
+    for (const entry of entries) {
+      if (!providers.has(entry.route)) providers.set(entry.route, { route: entry.route, models: [] });
+      providers.get(entry.route).models.push(entry);
+    }
+    const order = (a, b) => b.totalTokens - a.totalTokens;
+    return [...providers.values()].map(({ route, models }) => ({
+      route, models: models.sort(order), totalTokens: sum(models, "totalTokens"),
+      estimatedCostUsd: models.some(model => model.priced) ? round6(sum(models, "estimatedCostUsd")) : null,
+      partial: models.some(model => model.partial)
+    })).sort(order);
+  }
+
 
   function splitWeighted(amount, weights, precision = 1) {
     if (amount === 0) return weights.map(() => 0);
@@ -187,20 +295,23 @@
     return parts.map(part => part.units / precision);
   }
 
-  function summarizeLedgers(usage = {}, cost = {}, manual = {}) {
-    const ledger = normalizeManualLedger(manual);
-    const models = cost?.available && Array.isArray(cost.models)
-      ? cost.models.filter(model => model?.model && model.model !== "unknown")
-      : [];
+  function summarizeLedgers(usage = {}, cost = {}, rules = {}) {
+    const rows = sourceRows(cost, rules);
+    const observed = gatewayEntries(rows);
+    const models = [...rows.filter(row => !isGateway(row)), ...observed];
     const accountTokens = finite(usage?.scope === "local" ? usage.accountLifetimeTokens : usage?.lifetimeTokens);
     const accountDays = finite(usage?.scope === "local" ? usage.accountWorkDays : usage?.totalWorkDays);
-    const native = models.filter(model => isNativeModel(model) && model.priced && Number.isFinite(model.estimatedCostUsd));
+    const eligible = models.filter(isNativeModel);
+    const attributed = eligible.filter(model => ["openai", "subscription"].includes(model.usageSource));
+    const sample = attributed.length ? attributed : eligible;
+    const native = sample.filter(model => model.priced && Number.isFinite(model.estimatedCostUsd));
     const nativeTokens = sum(native, "inputTokens") + sum(native, "outputTokens");
     const ratePerMillion = nativeTokens > 0 ? sum(native, "estimatedCostUsd") / nativeTokens * 1e6 : null;
     const officialCost = accountTokens !== null && ratePerMillion !== null ? round6(accountTokens * ratePerMillion / 1e6) : null;
     const official = {
       available: accountTokens !== null,
       cached: Boolean(usage?.scope === "local" ? usage.accountCached : usage?.cached),
+      partial: sample.length > native.length || native.some(model => model.pricingPartial),
       tokens: accountTokens, workDays: accountDays, costUsd: officialCost,
       ratePerMillion: ratePerMillion === null ? null : round6(ratePerMillion),
       basisModels: native.length,
@@ -208,37 +319,25 @@
       dailyCostUsd: officialCost !== null && accountDays > 0 ? officialCost / accountDays : null
     };
 
-    const entries = ledger.entries.map(entry => resolveEntry(entry, ledger.defaults));
-    const observed = observedEntries(cost);
-    const codexInput = sum(models, "inputTokens") + (finite(cost?.unattributedInputTokens) || 0);
-    const codexCached = sum(models, "cachedInputTokens") + (finite(cost?.unattributedCachedInputTokens) || 0);
-    const codexOutput = sum(models, "outputTokens") + (finite(cost?.unattributedOutputTokens) || 0);
-    const codexCost = official.costUsd;
-    const pricedEntries = entries.filter(entry => entry.priced);
-    const manualCost = pricedEntries.length ? round6(sum(pricedEntries, "estimatedCostUsd")) : null;
-    const thirdPartyRows = [...observed, ...entries], pricedThirdParty = thirdPartyRows.filter(entry => entry.priced);
     const thirdParty = {
-      tokens: sum(thirdPartyRows, "totalTokens"),
-      costUsd: pricedThirdParty.length ? round6(sum(pricedThirdParty, "estimatedCostUsd")) : null,
-      count: new Set(thirdPartyRows.map(row => JSON.stringify([row.provider.toLowerCase(), row.model.toLowerCase()]))).size,
-      unpriced: thirdPartyRows.length - pricedThirdParty.length,
-      observedCount: observed.length, manualCount: entries.length
+      tokens: sum(observed, "totalTokens"),
+      costUsd: observed.some(row => row.priced) ? round6(sum(observed, "estimatedCostUsd")) : null,
+      count: new Set(observed.map(row => nameKey(row.model))).size,
+      unpriced: observed.filter(row => row.partial).length
     };
-    const inputTokens = codexInput + sum(entries, "inputTokens");
-    const cachedInputTokens = codexCached + sum(entries, "cachedInputTokens");
-    const outputTokens = codexOutput + sum(entries, "outputTokens");
+    const inputTokens = sum(models, "inputTokens") + (finite(cost?.unattributedInputTokens) || 0);
+    const cachedInputTokens = sum(models, "cachedInputTokens") + (finite(cost?.unattributedCachedInputTokens) || 0);
+    const outputTokens = sum(models, "outputTokens") + (finite(cost?.unattributedOutputTokens) || 0);
+    const codexCost = official.costUsd;
     const combined = {
-      available: official.available || thirdPartyRows.length > 0,
+      available: official.available || observed.length > 0,
       tokens: official.tokens === null ? null : official.tokens + thirdParty.tokens,
       // These local counters remain inspectable but are not an account split.
       localInputTokens: inputTokens, localCachedInputTokens: cachedInputTokens, localOutputTokens: outputTokens,
       costUsd: codexCost === null && thirdParty.costUsd === null ? null : round6((codexCost || 0) + (thirdParty.costUsd || 0)),
       codex: { tokens: official.tokens, costUsd: codexCost, models: native.length },
-      manual: { tokens: sum(entries, "totalTokens"), costUsd: manualCost, count: entries.length,
-        unpriced: entries.length - pricedEntries.length,
-        estimatedTokens: sum(entries.filter(entry => entry.estimated || entry.cacheEstimated), "totalTokens") },
       thirdParty,
-      partial: codexCost === null || thirdParty.unpriced > 0
+      partial: codexCost === null || official.partial || thirdParty.unpriced > 0
     };
 
     // Allocate the existing account projection by the model sample; neither
@@ -248,45 +347,38 @@
     const compositionRows = [
       ...(official.available && native.length ? native.map((model, index) => ({
         key: model.model.toLocaleLowerCase(), label: model.model, group: "Codex", kind: "codex",
-        tokens: projectedTokens[index], costUsd: projectedCosts[index], status: "priced", estimated: true
+        tokens: projectedTokens[index], costUsd: projectedCosts[index], status: "priced", estimated: true,
+        partial: Boolean(model.pricingPartial), usageSource: "account"
       })) : official.available ? [{ key: "codex:unknown", label: "Codex", group: "Codex", kind: "codex",
-        tokens: official.tokens, costUsd: official.costUsd, status: "pending", estimated: true }] : []),
+        tokens: official.tokens, costUsd: official.costUsd, status: "pending", estimated: true, usageSource: "account" }] : []),
       ...observed.map(entry => ({
         key: entry.model.toLocaleLowerCase(), label: entry.model, group: entry.provider, kind: "third-party",
-        tokens: entry.totalTokens, costUsd: entry.estimatedCostUsd,
-        status: entry.priced ? "priced" : "unpriced", estimated: true
-      })),
-      ...entries.map(entry => ({
-        key: entry.model.toLocaleLowerCase(), label: entry.model, group: entry.provider, kind: "manual",
-        tokens: entry.totalTokens, costUsd: entry.estimatedCostUsd,
-        status: entry.priced ? "priced" : "unpriced", estimated: entry.estimated || entry.cacheEstimated
+        tokens: entry.totalTokens, costUsd: entry.estimatedCostUsd, usageSource: "gateway", route: entry.route,
+        status: entry.priced ? "priced" : "unpriced", partial: entry.partial, estimated: true
       }))
     ];
     const grouped = new Map();
     for (const row of compositionRows) {
       const old = grouped.get(row.key);
-      if (!old) { grouped.set(row.key, { ...row, providers: [row.group], partial: row.costUsd === null }); continue; }
+      if (!old) { grouped.set(row.key, { ...row, providers: [row.group], sources: [row], partial: Boolean(row.partial || row.costUsd === null) }); continue; }
+      old.sources.push(row);
       old.tokens = (old.tokens || 0) + (row.tokens || 0);
       old.costUsd = old.costUsd === null && row.costUsd === null ? null : round6((old.costUsd || 0) + (row.costUsd || 0));
-      old.estimated ||= row.estimated; old.partial ||= row.costUsd === null;
+      old.estimated ||= row.estimated; old.partial ||= Boolean(row.partial || row.costUsd === null);
       if (!old.providers.includes(row.group)) old.providers.push(row.group);
       if (old.kind !== row.kind) old.kind = "mixed";
       old.group = old.providers.join(" / ");
     }
     const composition = [...grouped.values()].sort((a, b) => (b.costUsd ?? -1) - (a.costUsd ?? -1) || b.tokens - a.tokens || a.label.localeCompare(b.label));
 
-    const measuredInput = sum(models, "inputTokens");
-    const measuredOutput = sum(models, "outputTokens");
-    const measuredDefaults = measuredInput + measuredOutput > 0 ? {
-      inputShare: Math.round(measuredInput / (measuredInput + measuredOutput) * 1000) / 10,
-      cacheHitRate: measuredInput ? Math.round(sum(models, "cachedInputTokens") / measuredInput * 1000) / 10 : 0
-    } : null;
-
-    return { official, combined, composition, entries, observed, defaults: ledger.defaults, measuredDefaults };
+    return { official, combined, composition, observed, providers: providerGroups(observed), models };
   }
 
-  const api = { DEFAULTS, MAX_ENTRIES, parseAmount, normalizeEntry, normalizeManualLedger, normalizeDefaults,
-    resolveEntry, summarizeLedgers, isNativeModel, observedProvider, observedEntries };
+  const api = { routeOf, summarizeLedgers, isNativeModel, observedProvider, sourceRows, normalizeAttribution, nameKey, GATEWAYS };
+  // Keep the old disk format readable by the backup tools only.
+  if (typeof module !== "undefined" && module.exports) Object.assign(api, {
+    DEFAULTS, MAX_ENTRIES, parseAmount, normalizeEntry, normalizeManualLedger, normalizeDefaults, resolveEntry
+  });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.UsageLedgers = api;
 })(typeof window !== "undefined" ? window : null);

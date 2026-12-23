@@ -11,6 +11,87 @@ function record(model, usage, cumulative = usage) {
     JSON.stringify({ type: "token_usage_record", timestamp: "2026-10-28T01:00:00Z", payload: { usage, thread_token_usage: cumulative } })];
 }
 
+test("official model rates are independent of route, invoice and cross-request totals", () => {
+  const { summarizeLedgers } = require("../src/usage-ledgers");
+  const { pricingDirectory, isPricingSource } = require("../src/pricing-directory");
+  const { getModelPricing } = require("../src/codex-cost-usage");
+  const usage = { inputTokens: 100000, cachedInputTokens: 50000, outputTokens: 10000 };
+  const rows = pricingDirectory().models;
+  assert.equal(new Set(rows.map(r => r.model)).size, rows.length);
+  for (const row of rows) {
+    if (row.pending) assert.equal(getModelPricing(row.model), null, row.model);
+    else assert.ok(isPricingSource(row.source) && !row.source.includes("openrouter"), row.model);
+  }
+  assert.equal(isPricingSource("https://openrouter.ai/google/gemini-helium"), false);
+  for (const [model, cost] of [["google/gemini-4-helium", .15375], ["kimi-k3.2f", .0273],
+    ["moonshotai/kimi-k3.2-flash", .0273], ["openai/gpt-6.2-cyber", 4.1]]) {
+    assert.equal(calculateUsageCost(model, usage).cost, cost);
+    const models = ["4router", "muzeai"].map(usageSource => ({
+      usageSource, model, ...usage, priced: true, estimatedCostUsd: cost, requestCount: 1
+    }));
+    const summary = summarizeLedgers({}, { available: true, models });
+    assert.deepEqual(summary.observed.map(row => row.estimatedCostUsd), [cost, cost]);
+  }
+  const long = { inputTokens: 272001, outputTokens: 100 };
+  assert.equal(calculateUsageCost("gpt-6.2-cyber", long).cost, 21.79008);
+  assert.equal(calculateUsageCost("gpt-5.6-cyber", long), null);
+  assert.equal(calculateUsageCost("qwen3.8-max-prime", usage), null);
+  assert.equal(calculateUsageCost("qwen3.7-flash", { inputTokens: 32000, outputTokens: 0 }).isLongContext, false);
+  assert.ok(Math.abs(calculateUsageCost("qwen3.7-flash", { inputTokens: 300000, outputTokens: 1000 }).cost - .05016) < 1e-12);
+  const model = "gpt-6.2-cyber";
+  const manual = { entries: [{ ...long, provider: "P", model, inputPrice: 90, outputPrice: 80, requestCount: 2 }] };
+  assert.deepEqual(summarizeLedgers({}, {}, manual).observed, []);
+});
+
+test("historical quotes survive a price boundary, duplicate log, incremental scan and relay projection", async t => {
+  const { summarizeLedgers } = require("../src/usage-ledgers");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quota-rate-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "rollout-time.jsonl");
+  const usage = { input_tokens: 300000, cached_input_tokens: 200000, output_tokens: 1000 };
+  const call = (timestamp, i) => JSON.stringify({ type: "token_usage_record", timestamp, payload: {
+    model: "gpt-5.6-sol", service_tier: "fast", usage, thread_token_usage: { input_tokens: 300000 * i, output_tokens: 1000 * i }
+  } });
+  const source = JSON.stringify({ type: "session_meta", payload: { model_provider: "custom" } });
+  const options = { sessionRoots: [dir], cacheMs: 0 };
+  fs.writeFileSync(file, [source, call("2026-08-21T07:59:59+08:00", 1), ""].join("\n"));
+  const first = await new CodexCostUsageReader(options).read(1);
+  assert.equal(first.estimatedCostUsd, 2.49);
+  fs.appendFileSync(file, [call("2026-08-21T00:00:00Z", 1), call("2026-08-21T00:00:01Z", 2),
+    call("2026-11-30T00:00:00Z", 3), ""].join("\n"));
+  const updated = await new CodexCostUsageReader(options).read(2, first);
+  const cold = normalizeCodexCostUsageResult(null, { tokenCostSnapshot: JSON.parse(JSON.stringify(updated)) });
+  const ledger = summarizeLedgers({}, cold, { "gpt-5.6-sol": "muzeai" });
+  const [row] = ledger.observed;
+  assert.equal(row.requestCount, 3);
+  assert.equal(row.longContextRequests, 3);
+  assert.equal(row.inputTokens, 900000);
+  assert.deepEqual(row.rateCosts, { standard: 4.98, summer: 1.98 });
+  assert.equal(ledger.providers[0].estimatedCostUsd, 6.96);
+  assert.equal(ledger.combined.thirdParty.costUsd, 6.96);
+  assert.equal(first.models[0].periodUnits.standard.input, 400000);
+});
+
+test("intraday price changes and a missing timestamp keep only evidenced subtotals", () => {
+  const quote = (time, model = "deepseek-v4-flash", tier) =>
+    calculateUsageCost(model, { inputTokens: 100000 }, tier, Date.parse(time)).cost;
+  assert.equal(quote("2026-09-10T03:59:59Z"), .044);
+  assert.equal(quote("2026-09-10T04:00:00Z"), .015);
+  assert.equal(quote("2026-09-10T06:00:00Z"), .03);
+  assert.equal(quote("2026-10-01T06:00:00Z"), .015);
+  assert.equal(quote("2027-03-01T07:59:59Z", "gpt-6.2-sol", "UltraFast"), .6);
+  assert.equal(quote("2027-03-01T08:00:00Z", "gpt-6.2-sol", "UltraFast"), 1.2);
+  const lines = record("deepseek-v4-flash", { input_tokens: 100000, output_tokens: 0 });
+  const event = JSON.parse(lines[1]);
+  const file = timestamp => ({ lines: [lines[0], JSON.stringify({ ...event, timestamp })] });
+  const mixed = summarizeRolloutLines([file(undefined), file("2026-09-10T06:00:00Z"), file("2026-09-10T04:00:00Z")]);
+  const cold = normalizeCodexCostUsageResult(null, { tokenCostSnapshot: mixed });
+  assert.equal(cold.models[0].inputTokens, 300000);
+  assert.equal(cold.models[0].pricingPartial, true);
+  assert.equal(cold.estimatedCostUsd, .045);
+  assert.equal(cold.hasUnpricedModels, true);
+});
+
 test("GPT-6.2 Astra and Sol price Standard cache and per-call long context independently", () => {
   const usage = { inputTokens: 272000, cachedInputTokens: 100000, cacheWriteInputTokens: 10000, outputTokens: 20000 };
   const close = (value, expected) => assert.ok(Math.abs(value - expected) < 1e-12, `${value} != ${expected}`);

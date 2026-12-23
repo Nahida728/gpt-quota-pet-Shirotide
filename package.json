@@ -1,10 +1,10 @@
 {
   "name": "codex-quota-monitor",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "GPT-白汐 / GPT-Shirotide — Codex quota desktop pet, task center and multi-provider usage ledger.",
   "main": "src/main.js",
   "author": "GPT-Shirotide",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
@@ -24,6 +24,10 @@
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
       {
         "from": "assets/tray-icon-on-dark.png",
         "to": "tray-icon-on-dark.png"
@@ -57,8 +61,12 @@
     "portable": {
       "artifactName": "gpt-shirotide-${version}-portable-${arch}.${ext}"
     },
-    "buildVersion": "2.1.1.108",
+    "buildVersion": "2.2.0.109",
+    "releaseInfo": {
+      "releaseNotesFile": "release-notes.md"
+    },
     "beforePack": "./scripts/filter-packaged-docs.cjs",
+    "afterPack": "./scripts/installer-files.cjs",
     "publish": {
       "provider": "github",
       "owner": "Nahida728",
@@ -77,7 +85,7 @@
     "koffi": "^3.1.2",
     "semver": "7.7.3"
   },
-  "displayVersion": "2.1.1",
+  "displayVersion": "2.2.0",
   "homepage": "https://github.com/Nahida728/gpt-quota-pet-Shirotide",
   "repository": {
     "type": "git",

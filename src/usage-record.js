@@ -1,9 +1,10 @@
 // Adapt the two generations of Codex usage evidence to the same counter pair.
-// IDs, response contents and other payload fields never leave this function.
+// Only task readers retain validated turn identity, in volatile memory.
 function tokenUsageInfo(record) {
   if (record?.type === "event_msg" && record.payload?.type === "token_count") return record.payload.info;
   if (record?.type === "token_usage_record") return {
     last_token_usage: record.payload?.usage,
+    turn_token_usage: record.payload?.turn_token_usage,
     total_token_usage: record.payload?.thread_token_usage,
     time_to_first_token_ms: record.payload?.time_to_first_token_ms,
     streaming_duration_ms: record.payload?.streaming_duration_ms ?? record.payload?.stream_duration_ms,
@@ -13,11 +14,57 @@ function tokenUsageInfo(record) {
   return null;
 }
 
+function reasoningCount(usage) {
+  const output = usage?.output_tokens ?? usage?.completion_tokens;
+  if (!Number.isSafeInteger(output) || output < 0) return null;
+  // Some adapters leave a zero placeholder alongside a populated breakdown.
+  // These fields describe the same subset. Never add them to each other.
+  const counts = [usage?.reasoning_output_tokens, usage?.output_tokens_details?.reasoning_tokens,
+    usage?.completion_tokens_details?.reasoning_tokens, usage?.reasoning_tokens];
+  return counts.find(n => Number.isSafeInteger(n) && n > 0 && n <= output) ?? (counts.includes(0) ? 0 : null);
+}
+
+function readTurnCounters(record, turnId, previous) {
+  const payload = record?.payload;
+  if (!turnId || payload?.turn_id !== turnId) return previous;
+  const info = tokenUsageInfo(record);
+  const raw = info?.turn_token_usage;
+  if (!raw) return previous;
+  const input = raw?.input_tokens ?? raw?.prompt_tokens;
+  const output = raw?.output_tokens ?? raw?.completion_tokens;
+  const cached = raw?.cached_input_tokens ?? raw?.input_tokens_details?.cached_tokens;
+  const reported = reasoningCount(raw);
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  if (!valid(input) || !valid(output) || !valid(input + output) ||
+      (cached != null && (!valid(cached) || cached > input))) return previous;
+  const last = usageCounterValues(info.last_token_usage);
+  if (input < last[0] || output < last[3]) return previous;
+  if (previous && (input < previous.input || output < previous.output ||
+      (cached != null && cached < previous.cached))) return previous;
+  const prior = previous?.reasoning ?? 0;
+  const deltaOutput = output - (previous?.output ?? 0);
+  const latest = reasoningCount(info.last_token_usage);
+  const lastInput = info.last_token_usage?.input_tokens ?? info.last_token_usage?.prompt_tokens;
+  const contiguous = valid(lastInput) && deltaOutput > 0 && deltaOutput === last[3] &&
+    input - (previous?.input ?? 0) === lastInput;
+  // Preserve a verified prefix across missing or rolled-back subcounters.
+  // Only an exact per-call increment can extend it; a mirror adds nothing.
+  const floor = prior + (contiguous ? latest ?? 0 : 0);
+  if (reported != null && reported >= floor && reported >= (latest ?? 0)) {
+    return { input, output, cached, reasoning: reported, reasoningPartial: false, last };
+  }
+  const knownPrefix = !previous || (previous.reasoning != null && !previous.reasoningPartial);
+  const complete = knownPrefix && ((contiguous && latest !== null) || (previous != null && deltaOutput === 0));
+  const reasoning = Math.max(floor, latest ?? 0, reported ?? 0);
+  return { input, output, cached, reasoning: reasoning > 0 || complete ? reasoning : null,
+    reasoningPartial: !complete, last };
+}
+
 const USAGE_RECORD_PATTERN = /"type"\s*:\s*"(?:token_count|token_usage_record)"/;
 function compactUsage(value) {
   if (!value || typeof value !== "object") return undefined;
   const result = {};
-  for (const key of ["input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens",
+  for (const key of ["input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens", "reasoning_tokens", "total_tokens",
     "prompt_tokens", "completion_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "cache_write_1h_input_tokens", "cache_write_12h_input_tokens", "cache_write_5m_input_tokens", "cache_write_30m_input_tokens"]) {
     if (Number.isSafeInteger(value[key]) && value[key] >= 0) result[key] = value[key];
   }
@@ -74,4 +121,4 @@ function observeUsageMirror(state, record, contribution, exactDuplicate) {
   return { duplicate: Boolean(continuous), rollback };
 }
 
-module.exports = { tokenUsageInfo, compactUsage, USAGE_RECORD_PATTERN, usageCounterValues, observeUsageMirror };
+module.exports = { tokenUsageInfo, compactUsage, USAGE_RECORD_PATTERN, usageCounterValues, observeUsageMirror, readTurnCounters, reasoningCount };

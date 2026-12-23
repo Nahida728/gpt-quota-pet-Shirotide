@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { estimateWeeklyPace } = require("../src/quota-projection");
+const { pricingDirectory } = require("../src/pricing-directory");
 
 const root = path.join(__dirname, "..");
 const port = Number.parseInt(process.env.PREVIEW_PORT || "4187", 10);
@@ -28,20 +29,11 @@ http.createServer((request, response) => {
   if (requestPath === "/") {
     const htmlPath = path.join(root, "src", "renderer", "index.html");
     const html = fs.readFileSync(htmlPath, "utf8")
-      .replace("./styles.css", "/src/renderer/styles.css")
-      .replace("./workbench.js", "/src/renderer/workbench.js")
-      .replace("./manual-combobox.js", "/src/renderer/manual-combobox.js")
-      .replaceAll('src="./assets/', 'src="/src/renderer/assets/')
-      .replace("./reset-calendar.js", "/src/renderer/reset-calendar.js")
-      .replace("./crop-geometry.js", "/src/renderer/crop-geometry.js")
-      .replace("../token-usage.js", "/src/token-usage.js")
-      .replace("../usage-ledgers.js", "/src/usage-ledgers.js")
-      .replace("../manual-usage-operations.js", "/src/manual-usage-operations.js")
-      .replace("../refresh-policy.js", "/src/refresh-policy.js")
-      .replace(
-        '<script src="./renderer.js"></script>',
-        '<script src="/scripts/renderer-preview-mock.js"></script><script src="/src/renderer/renderer.js"></script>'
-      );
+      .replace('<script src="./renderer.js"></script>',
+        '<script src="/scripts/renderer-preview-mock.js"></script><script src="./renderer.js"></script>')
+      .replaceAll('src="../', 'src="/src/')
+      .replaceAll('src="./', 'src="/src/renderer/')
+      .replaceAll('href="./', 'href="/src/renderer/');
     send(response, 200, html.replace("<html ", `<html data-preview-version="${require("../package.json").version}" `), types[".html"]);
     return;
   }
@@ -58,7 +50,8 @@ http.createServer((request, response) => {
     const earlier = { ...weekly, usedPercent: 35.75, remainingPercent: 64.25 };
     const seed = estimateWeeklyPace(earlier, null, "plus", now - 3600);
     const { forecast } = estimateWeeklyPace(weekly, seed.history, "plus", now);
-    const fixture = JSON.stringify({ weekly, forecast });
+    const pricing = pricingDirectory();
+    const fixture = JSON.stringify({ weekly, forecast, pricing });
     send(response, 200, `const previewWeeklySample = ${fixture};\n${fs.readFileSync(absolute, "utf8")}`, types[".js"]);
     return;
   }

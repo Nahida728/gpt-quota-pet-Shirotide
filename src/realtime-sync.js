@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const { getRefreshDelay, ACTIVE_REFRESH_MS } = require("./refresh-policy");
 const { discoverCodexSources } = require("./codex-sources");
+const REMOTE_GAP_MS = 3000;
 
 class RealtimeSync {
   constructor({ service, onSnapshot, onTasks, root,
@@ -8,6 +9,12 @@ class RealtimeSync {
     Object.assign(this, { service, onSnapshot, onTasks, root, watch, now, setTimer, clearTimer });
     this.lastRemoteAt = -Infinity; this.lastLocalAt = -Infinity; this.localWorkMs = 0;
     this.localDirty = false; this.remoteDirty = false; this.watchers = []; this.watchedRoots = new Set();
+    this.offlineAttempts = 0;
+    this.service.onSupplement = snapshot => {
+      if (this.stopped || this.latest?.checkedAt !== snapshot.checkedAt) return;
+      this.latest = snapshot;
+      this.onSnapshot?.(snapshot);
+    };
   }
   start() {
     if (this.started || this.stopped) return;
@@ -34,7 +41,7 @@ class RealtimeSync {
   }
   changed(filename) {
     const name = String(filename || "").replace(/\\/g, "/");
-    if (!name || /^(?:sessions|archived_sessions)\//.test(name) && name.endsWith(".jsonl")) {
+    if (!name || /^(?:sessions|archived_sessions)\/.*\.jsonl(?:\.zst)?$/i.test(name)) {
       this.localDirty = true; this.scheduleLocal(); this.requestRemote();
     } else if (/^(?:goals_1|state_5|thread_history_1)\.sqlite(?:-wal)?$/.test(name)) {
       // SQLite readers update -shm read marks even in read-only mode. Watching
@@ -77,40 +84,52 @@ class RealtimeSync {
     if (this.stopped) return;
     this.remoteDirty = true;
     if (this.remoteTimer || this.remoteInFlight) return;
-    const delay = Math.max(250, 3000 - (this.now() - this.lastRemoteAt));
+    const delay = Math.max(250, this.minimumGap() - (this.now() - this.lastRemoteAt));
     this.remoteTimer = this.setTimer(() => { this.remoteTimer = null; this.refresh().catch(() => {}); }, delay);
     this.remoteTimer.unref?.();
   }
+  minimumGap() {
+    return Math.min(ACTIVE_REFRESH_MS, REMOTE_GAP_MS * 2 ** Math.max(0, this.offlineAttempts - 1));
+  }
   async refresh({ forceCheckpoints = false } = {}) {
     if (this.stopped) return null;
-    if (forceCheckpoints) this.forceCheckpointsPending = true;
     if (this.remoteInFlight) {
-      if (forceCheckpoints) this.remoteDirty = true;
-      return this.remoteInFlight;
+      if (!forceCheckpoints || this.forced && this.now() - this.startedAt < REMOTE_GAP_MS) return this.remoteInFlight;
+      // One manual retry can preempt a stalled automatic read. Further taps
+      // join that retry instead of tearing down its newly started process.
+      this.service.interruptRead();
     }
     if (this.remoteTimer) this.clearTimer(this.remoteTimer);
+    if (this.fallbackTimer) this.clearTimer(this.fallbackTimer);
+    this.fallbackTimer = null;
     this.remoteTimer = null; this.remoteDirty = false;
-    const force = Boolean(this.forceCheckpointsPending);
-    this.forceCheckpointsPending = false;
-    this.remoteInFlight = this.service.read({ forceCheckpoints: force }).then(snapshot => {
+    this.startedAt = this.now();
+    this.forced = forceCheckpoints;
+    const pending = this.service.read({ forceCheckpoints }).then(snapshot => {
+      if (this.stopped || this.remoteInFlight !== pending || !snapshot) return null;
+      this.offlineAttempts = snapshot.online ? 0 : Math.min(5, this.offlineAttempts + 1);
       this.latest = snapshot;
-      if (!this.stopped) this.onSnapshot?.(snapshot);
+      this.onSnapshot?.(snapshot);
       return snapshot;
     }).finally(() => {
+      if (this.remoteInFlight !== pending) return;
       this.lastRemoteAt = this.now(); this.remoteInFlight = null;
       if (this.remoteDirty) this.requestRemote();
       this.scheduleFallback();
     });
-    return this.remoteInFlight;
+    this.remoteInFlight = pending;
+    return pending;
   }
   scheduleFallback() {
     if (this.stopped) return;
     if (this.fallbackTimer) this.clearTimer(this.fallbackTimer);
-    const delay = this.latest?.online ? getRefreshDelay(this.latest.activeTasks) : ACTIVE_REFRESH_MS;
+    const delay = this.latest?.online ? getRefreshDelay(this.latest.activeTasks)
+      : this.offlineAttempts ? this.minimumGap() : ACTIVE_REFRESH_MS;
     this.fallbackTimer = this.setTimer(() => {
       this.fallbackTimer = null;
       this.syncWatchers();
-      this.localDirty = true; this.scheduleLocal(); this.requestRemote();
+      this.localDirty = true; this.scheduleLocal();
+      if (!this.remoteTimer) this.refresh().catch(() => {});
     }, delay);
     this.fallbackTimer.unref?.();
   }
@@ -119,6 +138,7 @@ class RealtimeSync {
     for (const timer of [this.localTimer, this.remoteTimer, this.fallbackTimer]) if (timer) this.clearTimer(timer);
     for (const watcher of this.watchers) watcher.close();
     this.service.client.onChange = null;
+    this.service.onSupplement = null;
   }
 }
 module.exports = { RealtimeSync };

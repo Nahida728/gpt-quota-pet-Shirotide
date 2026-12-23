@@ -31,6 +31,16 @@ function readJsonObject(filePath) {
   }
 }
 
+const digest = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+
+function recoveryDigests(filePath, primary) {
+  if (!primary) return new Set();
+  const index = readJsonObject(filePath + ".recovery-index");
+  if (index?.version !== 1 || !Array.isArray(index.included) ||
+      index.included.length > MAX_BACKUP_CANDIDATES || index.primary !== digest(JSON.stringify(primary))) return new Set();
+  return new Set(index.included);
+}
+
 function writeNewFileDurably(filePath, contents) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const handle = fs.openSync(filePath, "wx", 0o600);
@@ -49,7 +59,10 @@ function writeNewFileDurably(filePath, contents) {
 }
 
 function writeJsonAtomically(filePath, value) {
-  const contents = JSON.stringify(value, null, 2);
+  writeAtomicContents(filePath, JSON.stringify(value, null, 2));
+}
+
+function writeAtomicContents(filePath, contents) {
   if (Buffer.byteLength(contents) > MAX_STATE_BYTES) {
     throw new RangeError("State exceeds the recoverable file size limit");
   }
@@ -493,6 +506,7 @@ class JsonStore {
     maxBackups = DEFAULT_MAX_BACKUPS,
     reconcile = null,
     protectedFingerprint = null,
+    recoveryIndex = false,
     now = () => Date.now()
   } = {}) {
     this.filePath = filePath;
@@ -509,6 +523,7 @@ class JsonStore {
     this.lastProtectedFingerprint = null;
     this.protectedState = {};
     this.validatedBackups = new Map();
+    this.recoveryIndex = recoveryIndex;
     this.load();
   }
 
@@ -552,17 +567,31 @@ class JsonStore {
     }
 
     const recoveryFiles = this.listRecoveryFiles();
+    const included = this.recoveryIndex ? recoveryDigests(this.filePath, primary) : new Set();
     // Fold one bounded archive at a time. Retaining hundreds of complete
     // model ledgers in an array can exhaust memory on a cold restart.
     this.data = primary || {};
     let validCount = 0;
     for (const file of recoveryFiles) {
-      const candidate = readJsonObject(file.path);
-      this.validatedBackups.set(file.path, { mtimeMs: file.mtimeMs, size: file.size, valid: Boolean(candidate) });
-      if (!candidate) continue;
+      let candidate, sha256, known = false;
+      if (this.recoveryIndex) {
+        try {
+          const bytes = fs.readFileSync(file.path);
+          if (bytes.length === file.size && bytes.length <= MAX_STATE_BYTES) {
+            sha256 = digest(bytes);
+            known = included.has(sha256);
+            if (!known) candidate = JSON.parse(bytes.toString("utf8"));
+          }
+        } catch {}
+      } else candidate = readJsonObject(file.path);
+      const valid = known || isPlainObject(candidate);
+      this.validatedBackups.set(file.path, { mtimeMs: file.mtimeMs, size: file.size, valid, sha256 });
+      if (!valid) continue;
       validCount += 1;
-      if ((!primary || !Object.keys(primary).length) && validCount === 1) this.data = candidate;
-      if (this.reconcile) this.data = this.reconcile(this.data, [candidate]);
+      if (!known) {
+        if ((!primary || !Object.keys(primary).length) && validCount === 1) this.data = candidate;
+        if (this.reconcile) this.data = this.reconcile(this.data, [candidate]);
+      }
       if (file.path.startsWith(`${this.backupDirectory}${path.sep}`)) {
         this.lastBackupAt = Math.max(this.lastBackupAt, file.mtimeMs);
       }
@@ -577,20 +606,33 @@ class JsonStore {
       JSON.stringify(primary) !== JSON.stringify(this.data);
     if (primaryChanged && (primary || validCount)) {
       try {
-        writeJsonAtomically(this.filePath, this.data);
+        const contents = JSON.stringify(this.data);
+        writeAtomicContents(this.filePath, contents);
+        this.saveRecoveryIndex(contents);
       } catch (error) {
         if (!isStateWriteError(error)) throw error;
         // Keep recovered history available. The next state save retries the primary.
         console.warn("Recovered quota state could not be written:", error.code);
       }
-    }
+    } else if (this.recoveryIndex && validCount) this.saveRecoveryIndex(JSON.stringify(this.data));
+  }
+
+  saveRecoveryIndex(contents) {
+    if (!this.recoveryIndex) return;
+    // A cache hit requires the exact reconciled primary and a fresh hash of
+    // the immutable generation. Never use filenames or dates as evidence.
+    const included = [...this.validatedBackups.values()]
+      .filter(file => file.valid && file.sha256).map(file => file.sha256).slice(-MAX_BACKUP_CANDIDATES);
+    try {
+      writeJsonAtomically(this.filePath + ".recovery-index", { version: 1, primary: digest(contents), included });
+    } catch { /* A missing cache simply requires a full reconciliation. */ }
   }
 
   get(key, fallback = undefined) {
     return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : fallback;
   }
 
-  createBackup(now, force = false) {
+  createBackup(now, force = false, contents = null) {
     if (!this.backupDirectory) return false;
     const fingerprint = this.protectedFingerprint?.(this.data) || null;
     const protectedChanged = Boolean(
@@ -600,17 +642,17 @@ class JsonStore {
       now - this.lastBackupAt >= this.backupIntervalMs;
     if (!force && !protectedChanged && !intervalElapsed) return false;
 
-    const contents = JSON.stringify(this.data, null, 2);
+    contents ??= JSON.stringify(this.data);
     if (Buffer.byteLength(contents) > MAX_STATE_BYTES) {
       throw new RangeError("State exceeds the recoverable file size limit");
     }
-    const digest = crypto.createHash("sha256").update(contents).digest("hex").slice(0, 16);
-    const filename = `${String(Math.floor(now)).padStart(16, "0")}-${digest}.json`;
+    const sha256 = digest(contents);
+    const filename = `${String(Math.floor(now)).padStart(16, "0")}-${sha256.slice(0, 16)}.json`;
     const destination = path.join(this.backupDirectory, filename);
     try {
       writeNewFileDurably(destination, contents);
       const stat = fs.statSync(destination);
-      this.validatedBackups.set(destination, { mtimeMs: stat.mtimeMs, size: stat.size, valid: true });
+      this.validatedBackups.set(destination, { mtimeMs: stat.mtimeMs, size: stat.size, valid: true, sha256 });
       this.lastBackupAt = now;
       this.lastProtectedFingerprint = fingerprint;
       return true;
@@ -660,14 +702,21 @@ class JsonStore {
 
   set(key, value, { forceBackup = false } = {}) {
     this.data[key] = value;
+    this.commit({ forceBackup });
+  }
+
+  commit({ forceBackup = false } = {}) {
     if (this.reconcile) {
       this.data = this.reconcile(this.data, [this.protectedState]);
       this.protectedState = this.reconcile({}, [this.protectedState, this.data]);
     }
     const now = this.now();
-    const backedUp = this.createBackup(now, forceBackup);
-    writeJsonAtomically(this.filePath, this.data);
+    if (!this.backupDirectory) return writeJsonAtomically(this.filePath, this.data);
+    const contents = JSON.stringify(this.data);
+    const backedUp = this.createBackup(now, forceBackup, contents);
+    writeAtomicContents(this.filePath, contents);
     if (backedUp) this.pruneBackups();
+    this.saveRecoveryIndex(contents);
   }
 }
 

@@ -2,7 +2,7 @@
 // Increment batches retain their own prices; replacement is an explicit reset.
 (function exposeManualUsage(root) {
   const usage = typeof module !== "undefined" && module.exports ? require("./usage-ledgers") : root.UsageLedgers;
-  const nameKey = value => String(value ?? "").trim().toLowerCase();
+  const { nameKey } = usage;
   const identity = (provider, model) => JSON.stringify([nameKey(provider), nameKey(model)]);
   const sum = (rows, field) => rows.reduce((total, row) => total + (row[field] ?? 0), 0);
   const round6 = value => Math.round(value * 1e6) / 1e6;

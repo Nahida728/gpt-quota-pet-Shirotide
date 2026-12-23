@@ -1,13 +1,14 @@
-const fsp = require("node:fs/promises");
+const { persistedRolloutId, listRolloutFiles, RolloutInput, ScanBackoff } = require("./rollout-files");
 const crypto = require("node:crypto");
-const path = require("node:path");
 const { StringDecoder } = require("node:string_decoder");
 const { CostRecordProjector } = require("./cost-record-projector");
 const { configuredSessionRoots, discoverCodexSources } = require("./codex-sources");
-const { tokenUsageInfo, USAGE_RECORD_PATTERN, usageCounterValues, observeUsageMirror } = require("./usage-record");
+const { tokenUsageInfo, USAGE_RECORD_PATTERN, usageCounterValues, observeUsageMirror, reasoningCount } = require("./usage-record");
+const { normalizeSource, providerSource, sourceKey, nativeChannel } = require("./usage-source");
 const { calibrateCostSnapshot } = require("./cost-calibration");
 const { localTokenUsageFromCost } = require("./token-usage");
-const { ADDITIONAL_MODEL_PRICING, PRICING_DATE, SOURCES, catalogModelName, pricingShape, effectivePricing,
+const { adjustPeriods, periodQuote, restorePeriods, dailyRates } = require("./price-periods");
+const { MODEL_PRICING, PRICING_DATE, getModelPricing, canonicalModelName, normalizeModelName, isThirdPartyModel, pricingShape, tierMultiplier, pricingCalendar, FAST_FACTORS, hasTierChange,
   normalizePricingUnits, priceUnits, usagePricingUnits, UNIT_KEYS } = require("./model-pricing-catalog");
 
 const MAX_ROLLOUT_FILES = 1_000;
@@ -17,302 +18,9 @@ const SCAN_CACHE_MS = 15 * 60 * 1_000;
 const COST_SNAPSHOT_SCHEMA_VERSION = 7;
 const { normalizeServiceTier, readServiceTier } = require("./task-telemetry");
 const USAGE_ADAPTER_VERSION = 4;
+const SOURCE_VERSION = 1;
+const RATE_VERSION = 2;
 const LONG_CONTEXT_THRESHOLD = 272_000;
-
-// Standard API text-token prices in USD per one million tokens.
-// Unknown slugs are deliberately left unpriced; recognized third-party models
-// are resolved through the bounded rules below.
-const MODEL_PRICING = Object.freeze({
-  "codex-mini-latest": {
-    input: 1.5,
-    cachedInput: 0.375,
-    cacheWrite: 1.5,
-    output: 6
-  },
-  "gpt-5": {
-    input: 1.25,
-    cachedInput: 0.125,
-    cacheWrite: 1.25,
-    output: 10
-  },
-  "gpt-5-codex": {
-    input: 1.25,
-    cachedInput: 0.125,
-    cacheWrite: 1.25,
-    output: 10
-  },
-  "gpt-5-codex-mini": {
-    input: 0.25,
-    cachedInput: 0.025,
-    cacheWrite: 0.25,
-    output: 2
-  },
-  "gpt-5.1": {
-    input: 1.25,
-    cachedInput: 0.125,
-    cacheWrite: 1.25,
-    output: 10
-  },
-  "gpt-5.1-codex": {
-    input: 1.25,
-    cachedInput: 0.125,
-    cacheWrite: 1.25,
-    output: 10
-  },
-  "gpt-5.1-codex-max": {
-    input: 1.25,
-    cachedInput: 0.125,
-    cacheWrite: 1.25,
-    output: 10
-  },
-  "gpt-5.1-codex-mini": {
-    input: 0.25,
-    cachedInput: 0.025,
-    cacheWrite: 0.25,
-    output: 2
-  },
-  "gpt-5.2": {
-    input: 1.75,
-    cachedInput: 0.175,
-    cacheWrite: 1.75,
-    output: 14
-  },
-  "gpt-5.2-codex": {
-    input: 1.75,
-    cachedInput: 0.175,
-    cacheWrite: 1.75,
-    output: 14
-  },
-  "gpt-5.3-codex": {
-    input: 1.75,
-    cachedInput: 0.175,
-    cacheWrite: 1.75,
-    output: 14
-  },
-  "gpt-5.4": {
-    input: 2.5,
-    cachedInput: 0.25,
-    cacheWrite: 2.5,
-    output: 15,
-    longContext: true
-  },
-  "gpt-5.4-mini": {
-    input: 0.75,
-    cachedInput: 0.075,
-    cacheWrite: 0.75,
-    output: 4.5
-  },
-  "gpt-5.5": {
-    input: 5,
-    cachedInput: 0.5,
-    cacheWrite: 5,
-    output: 30,
-    longContext: true
-  },
-  // GPT-5.5 Cyber's public Codex rate card is 4x GPT-5.5 for every
-  // token class, so this is the corresponding standard-API equivalent.
-  "gpt-5.5-cyber": {
-    input: 20,
-    cachedInput: 2,
-    cacheWrite: 20,
-    output: 120
-  },
-  "gpt-5.6-sol": {
-    input: 4,
-    cachedInput: 0.4,
-    cacheWrite: 5,
-    output: 20,
-    longContext: true
-  },
-  "gpt-5.6-terra": {
-    input: 2,
-    cachedInput: 0.2,
-    cacheWrite: 2.5,
-    output: 12,
-    longContext: true
-  },
-  "gpt-5.6-luna": {
-    input: 0.2,
-    cachedInput: 0.02,
-    cacheWrite: 0.25,
-    output: 1.2,
-    longContext: true
-  },
-  "gpt-6-astra": {
-    input: 10,
-    cachedInput: 1,
-    cacheWrite: 12.5,
-    output: 50,
-    longContext: true
-  },
-  "gpt-6-sol": {
-    input: 2,
-    cachedInput: 0.2,
-    cacheWrite: 2.5,
-    output: 10,
-    longContext: true
-  },
-  // https://developers.openai.com/api/docs/pricing (Standard, 2026-10-10).
-  "gpt-6.1-sol": {
-    input: 2,
-    cachedInput: 0.1,
-    cacheWrite: 2.5,
-    output: 10,
-    longContext: true
-  },
-  "gpt-6-luna": {
-    input: 0.1,
-    cachedInput: 0.01,
-    cacheWrite: 0.125,
-    output: 0.5,
-    longContext: true
-  },
-  "gpt-reserve": {
-    input: 0.2,
-    cachedInput: 0.02,
-    cacheWrite: 0.25,
-    output: 1.2,
-    longContext: true
-  },
-  "deepseek-v4-pro": {
-    input: 0.435,
-    cachedInput: 0.003625,
-    cacheWrite: 0.435,
-    output: 0.87
-  },
-  "deepseek-v4-flash": {
-    input: 0.14,
-    cachedInput: 0.0028,
-    cacheWrite: 0.14,
-    output: 0.28
-  },
-  "deepseek-reasoner": {
-    input: 0.55,
-    cachedInput: 0.14,
-    cacheWrite: 0.55,
-    output: 2.19
-  },
-  "deepseek-chat": {
-    input: 0.27,
-    cachedInput: 0.07,
-    cacheWrite: 0.27,
-    output: 1.1
-  },
-  "glm-5.3": {
-    input: 1.4,
-    cachedInput: 0.26,
-    cacheWrite: 1.4,
-    output: 4.4
-  },
-  "glm-5.3-flash": {
-    input: 0.15,
-    cachedInput: 0.03,
-    cacheWrite: 0.15,
-    output: 0.5
-  },
-  "glm-5.2": {
-    input: 1.4,
-    cachedInput: 0.26,
-    cacheWrite: 1.4,
-    output: 4.4
-  },
-  "qwen3.8-max": {
-    input: 1.65,
-    cachedInput: 0.206,
-    cacheWrite: 2.063,
-    output: 4.951
-  },
-  "minimax-m3": {
-    input: 0.6,
-    cachedInput: 0.12,
-    cacheWrite: 0.6,
-    output: 2.4
-  },
-  "minimax-m2.7": {
-    input: 0.3,
-    cachedInput: 0.06,
-    cacheWrite: 0.375,
-    output: 1.2
-  },
-  "minimax-m2.7-highspeed": {
-    input: 0.6,
-    cachedInput: 0.06,
-    cacheWrite: 0.375,
-    output: 2.4
-  },
-  "minimax-m2.5": {
-    input: 0.3,
-    cachedInput: 0.03,
-    cacheWrite: 0.375,
-    output: 1.2
-  },
-  "minimax-m2.5-highspeed": {
-    input: 0.6,
-    cachedInput: 0.03,
-    cacheWrite: 0.375,
-    output: 2.4
-  },
-  "kimi-k3": {
-    input: 3,
-    cachedInput: 3,
-    cacheWrite: 3,
-    output: 15
-  },
-  "kimi-k2.7-code": {
-    input: 0.95,
-    cachedInput: 0.95,
-    cacheWrite: 0.95,
-    output: 4
-  },
-  "kimi-k2.6": {
-    input: 0.8939,
-    cachedInput: 0.8939,
-    cacheWrite: 0.8939,
-    output: 3.7131
-  },
-  "kimi-k2.5": {
-    input: 0.574,
-    cachedInput: 0.574,
-    cacheWrite: 0.574,
-    output: 3.011
-  },
-  ...ADDITIONAL_MODEL_PRICING
-});
-
-// Codex++ gateways commonly add provider names, routing tiers, or availability
-// suffixes. Match a bounded family/version token inside those decorated slugs,
-// with the most specific variants first.
-const THIRD_PARTY_MODEL_RULES = Object.freeze([
-  [/^(?:.*[/_.:-])?deepseek[-_.:/]*v?4[-_.:/]*pro(?:$|[-_.:/])/, "deepseek-v4-pro"],
-  [/^(?:.*[/_.:-])?deepseek[-_.:/]*v?4[-_.:/]*flash(?:$|[-_.:/])/, "deepseek-v4-flash"],
-  [/^(?:.*[/_.:-])?deepseek[-_.:/]*(?:r1|reasoner)(?:$|[-_.:/])/, "deepseek-reasoner"],
-  [/^(?:.*[/_.:-])?deepseek[-_.:/]*(?:v?3(?:\.\d+)?|chat)(?:$|[-_.:/])/, "deepseek-chat"],
-  [/^(?:.*[/_.:-])?(?:z-ai[-_.:/]*)?glm[-_.:/]*5\.3[-_.:/]*flash(?:$|[-_.:/])/, "glm-5.3-flash"],
-  [/^(?:.*[/_.:-])?(?:z-ai[-_.:/]*)?glm[-_.:/]*5\.3(?:$|[-_.:/])/, "glm-5.3"],
-  [/^(?:.*[/_.:-])?(?:z-ai[-_.:/]*)?glm[-_.:/]*5\.2(?:$|[-_.:/])/, "glm-5.2"],
-  [/^(?:.*[/_.:-])?qwen(?:[-_.:/]*qwen)?[-_.:/]*3\.8[-_.:/]*max(?:$|[-_.:/])/, "qwen3.8-max"],
-  [/^(?:.*[/_.:-])?minimax[-_.:/]*m?2\.7[-_.:/]*highspeed(?:$|[-_.:/])/, "minimax-m2.7-highspeed"],
-  [/^(?:.*[/_.:-])?minimax[-_.:/]*m?2\.7(?:$|[-_.:/])/, "minimax-m2.7"],
-  [/^(?:.*[/_.:-])?minimax[-_.:/]*m?2\.5[-_.:/]*highspeed(?:$|[-_.:/])/, "minimax-m2.5-highspeed"],
-  [/^(?:.*[/_.:-])?minimax[-_.:/]*m?2\.5(?:$|[-_.:/])/, "minimax-m2.5"],
-  [/^(?:.*[/_.:-])?minimax[-_.:/]*m?3(?:$|[-_.:/])/, "minimax-m3"],
-  [/^(?:.*[/_.:-])?(?:moonshot[-_.:/]*)?kimi[-_.:/]*k?2\.7[-_.:/]*code(?:$|[-_.:/])/, "kimi-k2.7-code"],
-  [/^(?:.*[/_.:-])?(?:moonshot[-_.:/]*)?kimi[-_.:/]*k?2\.6(?:$|[-_.:/])/, "kimi-k2.6"],
-  [/^(?:.*[/_.:-])?(?:moonshot[-_.:/]*)?kimi[-_.:/]*k?2\.5(?:$|[-_.:/])/, "kimi-k2.5"],
-  [/^(?:.*[/_.:-])?(?:moonshot[-_.:/]*)?kimi[-_.:/]*k?3(?:$|[-_.:/])/, "kimi-k3"]
-]);
-
-const MODEL_ALIASES = Object.freeze({
-  "gptreverse": "gpt-reserve",
-  "gptreserve": "gpt-reserve",
-  "codex-auto-review": "gpt-5.3-codex",
-  "gpt-5.0": "gpt-5",
-  "gpt-5.0-codex": "gpt-5-codex",
-  "gpt-5.0-codex-mini": "gpt-5-codex-mini",
-  "gpt-5.6": "gpt-5.6-sol"
-});
-
-const SNAPSHOT_MODEL_PATTERN = /-\d{4}-\d{2}-\d{2}$/;
 
 function normalizeCount(value) {
   if (!Number.isFinite(value) || value < 0) return 0;
@@ -321,48 +29,6 @@ function normalizeCount(value) {
 
 function safeAdd(left, right) {
   return Math.min(Number.MAX_SAFE_INTEGER, normalizeCount(left) + normalizeCount(right));
-}
-
-function normalizeModelName(value) {
-  if (typeof value !== "string") return "unknown";
-  const normalized = value.trim().toLowerCase();
-  if (!normalized || normalized.length > 128 || !/^[a-z0-9._:/-]+$/.test(normalized)) {
-    return "unknown";
-  }
-  return normalized;
-}
-
-function canonicalModelName(value) {
-  const model = normalizeModelName(value);
-  const aliased = MODEL_ALIASES[model] || model;
-  if (MODEL_PRICING[aliased]) return aliased;
-  const catalogModel = catalogModelName(aliased);
-  if (catalogModel) return catalogModel;
-  if (aliased.startsWith("openai/")) return canonicalModelName(aliased.slice(7));
-  const thirdParty = THIRD_PARTY_MODEL_RULES.find(([pattern]) => pattern.test(aliased));
-  if (thirdParty) return thirdParty[1];
-  if (!SNAPSHOT_MODEL_PATTERN.test(aliased)) return aliased;
-  const base = aliased.replace(SNAPSHOT_MODEL_PATTERN, "");
-  return MODEL_ALIASES[base] || base;
-}
-
-function isThirdPartyModel(value) {
-  const model = normalizeModelName(value);
-  if (model.includes("minimax") && /^minimax-m4(?:-highspeed)?$/.test(catalogModelName(model))) return true;
-  return THIRD_PARTY_MODEL_RULES.some(([pattern]) => pattern.test(model));
-}
-
-function getModelPricing(value) {
-  const model = canonicalModelName(value);
-  const pricing = MODEL_PRICING[model];
-  if (!pricing) return null;
-  const vendor = pricing.vendor || (/^(?:gpt|codex|o\d)/.test(model) ? "OpenAI" :
-    model.startsWith("deepseek") ? "DeepSeek" : model.startsWith("glm") ? "Z.AI" :
-    model.startsWith("qwen") ? "Qwen" : model.startsWith("minimax") ? "MiniMax" : "Kimi");
-  return effectivePricing({ ...pricing, vendor, source: pricing.source || SOURCES[vendor] || "https://platform.kimi.ai/docs/pricing/chat",
-    cacheWriteLong: pricing.cacheWriteLong ??
-      (vendor === "OpenAI" && /^(?:gpt-6-(?:astra|sol|luna)|gpt-6\.1-(?:sol|terra)|gpt-5\.6-(?:sol|terra|luna)|gpt-reserve)$/.test(model)
-        ? pricing.cacheWrite * 2 : null) });
 }
 
 function normalizeUsage(value, cachedInputIsExclusive = false) {
@@ -392,34 +58,38 @@ function normalizeUsage(value, cachedInputIsExclusive = false) {
     cacheWriteInputTokens,
     cacheWriteLongInputTokens: Math.min(cacheWriteInputTokens, reportedLongWrite),
     outputTokens,
-    reasoningOutputTokens: normalizeCount(
-      value?.reasoning_output_tokens ?? value?.output_tokens_details?.reasoning_tokens ?? value?.completion_tokens_details?.reasoning_tokens ?? value?.reasoningOutputTokens
-    )
+    reasoningOutputTokens: Math.min(outputTokens, normalizeCount(
+      reasoningCount(value) ?? value?.reasoningOutputTokens
+    ))
   };
 }
 
-function calculateUsageCost(model, value, serviceTier = null) {
-  const quote = usageQuote(model, value, serviceTier);
+function calculateUsageCost(model, value, serviceTier = null, at) {
+  const quote = usageQuote(model, value, serviceTier, at);
   return quote?.cost == null ? null : quote;
 }
 
 // Keep every weighted input class even when its rate is unpublished. Otherwise
 // a second, priced call can make an incomplete subtotal look fully priced.
-function usageQuote(model, value, serviceTier) {
-  const pricing = getModelPricing(model);
+function usageQuote(model, value, serviceTier, at) {
+  const pricing = getModelPricing(model, at);
   if (!pricing) return null;
   const usage = normalizeUsage(
     value,
     isThirdPartyModel(model) && Object.hasOwn(value || {}, "input_tokens")
   );
   const { units, isLongContext } = usagePricingUnits(pricing, usage);
-  const multiplier = serviceTier === "UltraFast" ? 6 : serviceTier === "Fast" ? 2 : 1;
+  const multiplier = tierMultiplier(model, serviceTier, at);
+  if (multiplier === null || pricing.ratePeriod && at !== undefined && !Number.isFinite(at)) {
+    return { cost: null, isLongContext, untimed: true, pricingShape: pricingShape(pricing) };
+  }
   for (const key of UNIT_KEYS) units[key] *= multiplier;
-  const cost = priceUnits(pricing, units);
+  const cost = priceUnits(pricing, units, Number(isLongContext));
   return {
     cost,
     isLongContext,
     pricing,
+    periodUnits: pricing.ratePeriod && Number.isFinite(at) ? { [pricing.ratePeriod]: units } : undefined,
     pricingUnits: units,
     pricingShape: pricingShape(pricing)
   };
@@ -442,6 +112,19 @@ function normalizedUsageDay(value) {
     : null;
 }
 
+function usageTime(stamp, model, tier) {
+  const date = normalizedUsageDay(stamp);
+  const ms = date && /T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/i.test(stamp)
+    ? Date.parse(stamp) : null;
+  if (Number.isFinite(ms)) return { day: new Date(ms).toISOString().slice(0, 10), at: ms };
+  if (!date || stamp !== date) return { day: null, at: null };
+  const calendar = pricingCalendar(model);
+  const start = Date.parse(date + "T00:00:00Z");
+  const certain = (!calendar || dailyRates(model, date, calendar).size === 1) &&
+    tierMultiplier(model, tier, start) === tierMultiplier(model, tier, start + 86400000 - 1);
+  return { day: date, at: certain ? start : null };
+}
+
 function createUnattributedUsage() {
   return {
     inputTokens: 0,
@@ -456,6 +139,7 @@ function createUnattributedUsage() {
 function createAccumulator() {
   return {
     activeModel: "unknown",
+    usageSource: "legacy",
     seenUsage: new Set(),
     usageMirrors: {},
     models: new Map(),
@@ -499,9 +183,10 @@ function addUnattributedUsage(accumulator, rawUsage, day = null) {
   if (daily) addUnattributedToTarget(daily.unattributedUsage, usage);
 }
 
-function addUsageToModels(models, modelName, usage, serviceTier) {
-  const entry = models.get(modelName) || {
-    model: modelName,
+function addUsageToModels(models, modelName, usage, cost, usageSource) {
+  const key = sourceKey({ model: modelName, usageSource });
+  const entry = models.get(key) || {
+    model: modelName, usageSource,
     inputTokens: 0,
     cachedInputTokens: 0,
     cacheWriteInputTokens: 0,
@@ -512,7 +197,7 @@ function addUsageToModels(models, modelName, usage, serviceTier) {
     longContextRequests: 0,
     estimatedCostUsd: 0,
     pricingUnits: Object.fromEntries(UNIT_KEYS.map(key => [key, 0])),
-    priced: Boolean(getModelPricing(modelName))
+    priced: Boolean(cost)
   };
   entry.inputTokens = safeAdd(entry.inputTokens, usage.inputTokens);
   entry.cachedInputTokens = safeAdd(entry.cachedInputTokens, usage.cachedInputTokens);
@@ -527,24 +212,25 @@ function addUsageToModels(models, modelName, usage, serviceTier) {
     usage.reasoningOutputTokens
   );
   entry.requestCount = safeAdd(entry.requestCount, 1);
-  const cost = usageQuote(modelName, usage, serviceTier);
   if (cost) {
-    if (cost.cost === null) entry.pricingPending = true;
+    if (cost.untimed) entry.untimedRequests = (entry.untimedRequests || 0) + 1;
+    else if (cost.cost === null) entry.pricingPending = true;
     else entry.estimatedCostUsd += cost.cost;
-    if (entry.pricingUnits) for (const key of UNIT_KEYS) entry.pricingUnits[key] += cost.pricingUnits[key];
+    if (entry.pricingUnits && cost.pricingUnits) for (const key of UNIT_KEYS) entry.pricingUnits[key] += cost.pricingUnits[key];
+    adjustPeriods(entry, cost.periodUnits);
     entry.pricingShape = cost.pricingShape;
     if (cost.isLongContext) entry.longContextRequests += 1;
   }
-  models.set(modelName, entry);
+  models.set(key, entry);
 }
 
-function addUsage(accumulator, model, rawUsage, day, serviceTier) {
-  const usage = normalizeUsage(rawUsage, isThirdPartyModel(model));
+function addUsage(accumulator, model, usage, day, serviceTier, usageSource, at) {
   if (!usage.inputTokens && !usage.outputTokens && !usage.cacheWriteInputTokens) return;
   const modelName = normalizeModelName(model);
-  addUsageToModels(accumulator.models, modelName, usage, serviceTier);
+  const quote = usageQuote(modelName, usage, serviceTier, at);
+  addUsageToModels(accumulator.models, modelName, usage, quote, usageSource);
   const daily = getDailyUsage(accumulator, day);
-  if (daily) addUsageToModels(daily.models, modelName, usage, serviceTier);
+  if (daily) addUsageToModels(daily.models, modelName, usage, quote, usageSource);
 }
 
 function removeMirrorContribution(accumulator, contribution) {
@@ -554,32 +240,41 @@ function removeMirrorContribution(accumulator, contribution) {
     for (const [key, count] of Object.entries(usage)) target[key] = Math.max(0, (target[key] || 0) - count);
     target.requestCount = Math.max(0, target.requestCount - 1);
     if (model !== "unknown") {
-      const cost = usageQuote(model, usage, contribution.serviceTier);
+      const cost = usageQuote(model, usage, contribution.serviceTier, contribution.at);
       if (cost) {
         target.estimatedCostUsd = Math.max(0, (target.estimatedCostUsd || 0) - (cost.cost ?? 0));
-        if (target.pricingUnits) for (const key of UNIT_KEYS) {
+        adjustPeriods(target, cost.periodUnits, -1);
+        if (cost.untimed) target.untimedRequests = Math.max(0, (target.untimedRequests || 0) - 1);
+        if (target.pricingUnits && cost.pricingUnits) for (const key of UNIT_KEYS) {
           target.pricingUnits[key] = Math.max(0, target.pricingUnits[key] - cost.pricingUnits[key]);
         }
         if (cost.isLongContext) target.longContextRequests = Math.max(0, target.longContextRequests - 1);
       }
     }
   };
-  remove(model === "unknown" ? accumulator.unattributedUsage : accumulator.models.get(model));
+  remove(model === "unknown" ? accumulator.unattributedUsage : accumulator.models.get(sourceKey(contribution)));
   const daily = day && accumulator.dailyUsage.get(day);
-  if (daily) remove(model === "unknown" ? daily.unattributedUsage : daily.models.get(model));
+  if (daily) remove(model === "unknown" ? daily.unattributedUsage : daily.models.get(sourceKey(contribution)));
   accumulator.duplicateEvents += 1;
 }
 
 // A mirrored usage record can be the only copy carrying the actual service tier.
 function applyMirrorTier(accumulator, kept, tier) {
   if (!kept || kept.explicitTier || !tier || kept.model === "unknown") return;
-  const before = usageQuote(kept.model, kept.usage, kept.serviceTier);
-  const after = usageQuote(kept.model, kept.usage, tier);
+  const before = usageQuote(kept.model, kept.usage, kept.serviceTier, kept.at);
+  const after = usageQuote(kept.model, kept.usage, tier, kept.at);
   if (!before || !after) return;
-  for (const target of [accumulator.models.get(kept.model), accumulator.dailyUsage.get(kept.day)?.models.get(kept.model)]) {
+  for (const target of [accumulator.models.get(sourceKey(kept)), accumulator.dailyUsage.get(kept.day)?.models.get(sourceKey(kept))]) {
     if (!target) continue;
-    if (after.cost !== null && before.cost !== null) target.estimatedCostUsd += after.cost - before.cost;
-    if (target.pricingUnits) for (const key of UNIT_KEYS) target.pricingUnits[key] += after.pricingUnits[key] - before.pricingUnits[key];
+    target.estimatedCostUsd = Math.max(0, (target.estimatedCostUsd || 0) + (after.cost || 0) - (before.cost || 0));
+    if (before.untimed !== after.untimed) {
+      target.untimedRequests = Math.max(0, (target.untimedRequests || 0) + (after.untimed ? 1 : -1));
+    }
+    adjustPeriods(target, before.periodUnits, -1);
+    adjustPeriods(target, after.periodUnits);
+    if (target.pricingUnits) for (const key of UNIT_KEYS) {
+      target.pricingUnits[key] += (after.pricingUnits?.[key] || 0) - (before.pricingUnits?.[key] || 0);
+    }
   }
   kept.serviceTier = tier;
   kept.explicitTier = tier;
@@ -588,16 +283,22 @@ function applyMirrorTier(accumulator, kept, tier) {
 function consumeRolloutLine(accumulator, line) {
   if (typeof line !== "string" || !line) return;
 
-  if (/"type"\s*:\s*"(?:turn_context|thread_settings_applied|task_started)"/.test(line)) {
+  if (/"type"\s*:\s*"(?:session_meta|turn_context|thread_settings_applied|task_started)"/.test(line)) {
     try {
       const record = JSON.parse(line);
-      if (record?.type === "turn_context") {
+      if (record?.type === "session_meta") {
+        accumulator.usageSource = providerSource(record.payload);
+      } else if (record?.type === "turn_context") {
+        accumulator.usageSource = providerSource(record.payload, accumulator.usageSource);
         accumulator.activeModel = normalizeModelName(record?.payload?.model);
         accumulator.turnTier = readServiceTier(record) ?? accumulator.startTier;
       } else if (record?.type === "event_msg" && record.payload?.type === "task_started") {
+        accumulator.usageSource = providerSource(record.payload, accumulator.usageSource);
+        accumulator.activeModel = "unknown";
         accumulator.startTier = normalizeServiceTier(record.payload.service_tier ?? record.payload.serviceTier);
         accumulator.turnTier = accumulator.startTier;
       } else if (record?.type === "event_msg" && record.payload?.type === "thread_settings_applied") {
+        accumulator.usageSource = providerSource(record.payload.thread_settings, accumulator.usageSource);
         accumulator.appliedTier = readServiceTier(record, accumulator.appliedTier);
       }
     } catch {
@@ -616,12 +317,15 @@ function consumeRolloutLine(accumulator, line) {
     if (!info) return;
     const signature = usageSignature(info);
     const exactDuplicate = Boolean(signature && accumulator.seenUsage.has(signature));
-    const day = normalizedUsageDay(record?.timestamp);
-    const usage = normalizeUsage(info.last_token_usage, isThirdPartyModel(accumulator.activeModel));
+    const callModel = record.type === "token_usage_record" ? normalizeModelName(record.payload?.model) : "unknown";
+    const model = callModel === "unknown" ? accumulator.activeModel : callModel;
+    const usageSource = providerSource(record.payload, accumulator.usageSource);
+    const usage = normalizeUsage(info.last_token_usage, isThirdPartyModel(model));
     const explicitTier = normalizeServiceTier(info.service_tier ?? info.serviceTier);
     const serviceTier = explicitTier ?? accumulator.turnTier ?? accumulator.appliedTier;
+    const { day, at } = usageTime(record.timestamp, model, serviceTier);
     const contribution = usage.inputTokens || usage.outputTokens || usage.cacheWriteInputTokens
-      ? { model: accumulator.activeModel, day, usage, serviceTier, explicitTier, signature } : null;
+      ? { model, usageSource, day, at, usage, serviceTier, explicitTier, signature } : null;
     const mirror = observeUsageMirror(accumulator.usageMirrors, record, contribution, exactDuplicate);
     if (mirror.rollback) {
       removeMirrorContribution(accumulator, mirror.rollback);
@@ -636,11 +340,11 @@ function consumeRolloutLine(accumulator, line) {
       accumulator.duplicateEvents += 1;
       return;
     }
-    accumulator.lastCharge = contribution ? { model: contribution.model, day, usage, serviceTier, explicitTier, signature } : null;
-    if (accumulator.activeModel === "unknown") {
+    accumulator.lastCharge = contribution ? { model, usageSource, day, at, usage, serviceTier, explicitTier, signature } : null;
+    if (model === "unknown") {
       addUnattributedUsage(accumulator, info?.last_token_usage, day);
     } else {
-      addUsage(accumulator, accumulator.activeModel, info?.last_token_usage, day, serviceTier);
+      addUsage(accumulator, model, usage, day, serviceTier, usageSource, at);
     }
   } catch {
     accumulator.invalidLines += 1;
@@ -650,13 +354,16 @@ function consumeRolloutLine(accumulator, line) {
 function finalizeModels(models) {
   return [...models.values()].map(entry => {
     const pricing = getModelPricing(entry.model);
+    const missingTime = entry.untimedRequests > 0;
+    const priced = Boolean(pricing) && !entry.pricingPending && (!missingTime || entry.untimedRequests < entry.requestCount);
     const cacheHitRate = entry.inputTokens
       ? entry.cachedInputTokens / entry.inputTokens * 100
       : 0;
     return {
       ...entry,
-      priced: Boolean(pricing) && !entry.pricingPending,
-      estimatedCostUsd: pricing && !entry.pricingPending ? Number((entry.estimatedCostUsd || 0).toFixed(6)) : null,
+      priced,
+      ...(missingTime ? { pricingPartial: priced, periodPending: true } : {}),
+      estimatedCostUsd: priced ? Number((entry.estimatedCostUsd || 0).toFixed(6)) : null,
       cacheHitRate: Number(cacheHitRate.toFixed(2)),
       pricing: publicPricing(pricing)
     };
@@ -696,7 +403,7 @@ function finalizeAccumulator(accumulator, metadata = {}) {
     scanned: true,
     pricingDate: PRICING_DATE,
     estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
-    hasUnpricedModels: models.some(model => !model.priced),
+    hasUnpricedModels: models.some(model => !model.priced || model.pricingPartial),
     hasUnattributedUsage: accumulator.unattributedUsage.requestCount > 0,
     unattributedInputTokens: accumulator.unattributedUsage.inputTokens,
     unattributedCachedInputTokens: accumulator.unattributedUsage.cachedInputTokens,
@@ -724,13 +431,14 @@ function combineModels(modelCollections, mode = "sum") {
   for (const models of Array.isArray(modelCollections) ? modelCollections : []) {
     for (const rawModel of Array.isArray(models) ? models : []) {
       const model = normalizeCostModel(rawModel);
-      const existing = combined.get(model.model);
+      const existing = combined.get(sourceKey(model));
       if (mode === "max") {
         if (!existing || modelEvidence(model) > modelEvidence(existing)) {
-          combined.set(model.model, model);
+          combined.set(sourceKey(model), model);
         }
         continue;
       }
+      const timed = Boolean(pricingCalendar(model.model) || model.untimedRequests || existing?.untimedRequests);
       const entry = existing || {
         ...model,
         inputTokens: 0,
@@ -741,10 +449,18 @@ function combineModels(modelCollections, mode = "sum") {
         reasoningOutputTokens: 0,
         requestCount: 0,
         longContextRequests: 0,
-        pricingUnits: model.pricingUnits ? Object.fromEntries(UNIT_KEYS.map(key => [key, 0])) : null,
-        estimatedCostUsd: model.priced ? 0 : null
+        pricingUnits: model.pricingUnits || timed ? Object.fromEntries(UNIT_KEYS.map(key => [key, 0])) : null,
+        periodUnits: undefined,
+        estimatedCostUsd: null,
+        untimedRequests: 0,
+        retainedCostUsd: undefined,
+        priced: false
       };
       entry.pricingPending = Boolean(entry.pricingPending || model.pricingPending);
+      entry.untimedRequests = safeAdd(entry.untimedRequests, model.untimedRequests);
+      if (Number.isFinite(model.retainedCostUsd)) entry.retainedCostUsd = (entry.retainedCostUsd || 0) + model.retainedCostUsd;
+      if (model.periodPending) entry.periodPending = true;
+      if (model.pricingPartial || timed && !model.priced) entry.pricingPartial = true;
       entry.inputTokens = safeAdd(entry.inputTokens, model.inputTokens);
       entry.cachedInputTokens = safeAdd(entry.cachedInputTokens, model.cachedInputTokens);
       entry.cacheWriteInputTokens = safeAdd(
@@ -752,9 +468,13 @@ function combineModels(modelCollections, mode = "sum") {
         model.cacheWriteInputTokens
       );
       entry.cacheWriteLongInputTokens = safeAdd(entry.cacheWriteLongInputTokens, model.cacheWriteLongInputTokens);
-      if (entry.pricingUnits && model.pricingUnits) {
-        for (const key of UNIT_KEYS) entry.pricingUnits[key] += model.pricingUnits[key];
-      } else entry.pricingUnits = null;
+      if (!timed || model.priced) {
+        adjustPeriods(entry, model.periodUnits);
+        if (entry.pricingUnits && model.pricingUnits) {
+          for (const key of UNIT_KEYS) entry.pricingUnits[key] += model.pricingUnits[key];
+          entry.pricingShape = model.pricingShape;
+        } else entry.pricingUnits = null;
+      }
       entry.outputTokens = safeAdd(entry.outputTokens, model.outputTokens);
       entry.reasoningOutputTokens = safeAdd(
         entry.reasoningOutputTokens,
@@ -765,15 +485,16 @@ function combineModels(modelCollections, mode = "sum") {
         entry.longContextRequests,
         model.longContextRequests
       );
-      if (entry.priced) {
-        entry.estimatedCostUsd += model.estimatedCostUsd || 0;
+      if (model.priced) {
+        entry.priced = true;
+        entry.estimatedCostUsd = (entry.estimatedCostUsd || 0) + model.estimatedCostUsd;
       }
-      combined.set(model.model, entry);
+      combined.set(sourceKey(model), entry);
     }
   }
   return [...combined.values()].map(model => normalizeCostModel({
     ...model,
-    estimatedCostUsd: model.priced && !model.pricingPending
+    estimatedCostUsd: model.priced && (!model.pricingPending || model.pricingPartial)
       ? Number((model.estimatedCostUsd || 0).toFixed(6))
       : null
   })).sort((left, right) => {
@@ -786,10 +507,10 @@ function combineModels(modelCollections, mode = "sum") {
 
 function modelsContainAtLeast(candidateModels, floorModels) {
   const candidates = new Map(
-    combineModels([candidateModels], "max").map(model => [model.model, model])
+    combineModels([candidateModels], "max").map(model => [sourceKey(model), model])
   );
   return combineModels([floorModels], "max").every(floor => {
-    const candidate = candidates.get(floor.model);
+    const candidate = candidates.get(sourceKey(floor));
     return candidate && modelEvidence(candidate) >= modelEvidence(floor);
   });
 }
@@ -842,7 +563,7 @@ function summarizeRolloutLines(files, now = Date.now()) {
       (total, model) => total + (model.estimatedCostUsd || 0),
       0
     ).toFixed(6)),
-    hasUnpricedModels: models.some(model => !model.priced),
+    hasUnpricedModels: models.some(model => !model.priced || model.pricingPartial),
     hasUnattributedUsage: unattributedUsage.unattributedRequestCount > 0,
     ...unattributedUsage,
     models,
@@ -857,66 +578,11 @@ function summarizeRolloutLines(files, now = Date.now()) {
   };
 }
 
-function rolloutFileIdentity(file) {
-  return path.basename(file?.path || file?.relativePath || "").toLowerCase();
-}
-
-function persistedRolloutId(file) {
-  return crypto
-    .createHash("sha256")
-    .update(rolloutFileIdentity(file))
-    .digest("hex");
-}
-
 function rolloutFingerprint(file) {
   return crypto
     .createHash("sha256")
-    .update(`${normalizeCount(file?.size)}:${normalizeCount(file?.mtimeMs)}`)
+    .update(`${file.compressed ? "z:" : ""}${normalizeCount(file?.size)}:${normalizeCount(file?.mtimeMs)}`)
     .digest("hex");
-}
-
-function preferMoreCompleteRollout(left, right) {
-  if (right.size !== left.size) return right.size > left.size ? right : left;
-  if (right.mtimeMs !== left.mtimeMs) return right.mtimeMs > left.mtimeMs ? right : left;
-  return right.path.localeCompare(left.path) < 0 ? right : left;
-}
-
-async function listRolloutFiles(roots) {
-  const found = [];
-  async function visit(root, directory) {
-    let entries;
-    try {
-      entries = await fsp.readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (error?.code === "ENOENT") return;
-      throw error;
-    }
-    for (const entry of entries) {
-      const candidate = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        await visit(root, candidate);
-      } else if (entry.isFile() && entry.name.endsWith(".jsonl")) {
-        const stat = await fsp.stat(candidate);
-        found.push({
-          path: candidate,
-          relativePath: path.relative(root, candidate).replaceAll("\\", "/"),
-          size: stat.size,
-          mtimeMs: Math.floor(stat.mtimeMs)
-        });
-      }
-    }
-  }
-  for (const root of roots) await visit(root, root);
-
-  const unique = new Map();
-  for (const file of found) {
-    const identity = rolloutFileIdentity(file);
-    const existing = unique.get(identity);
-    unique.set(identity, existing ? preferMoreCompleteRollout(existing, file) : file);
-  }
-  return [...unique.values()].sort((left, right) => (
-    rolloutFileIdentity(left).localeCompare(rolloutFileIdentity(right))
-  ));
 }
 
 function normalizeDailyUsageRows(value) {
@@ -924,7 +590,7 @@ function normalizeDailyUsageRows(value) {
   for (const rawRow of Array.isArray(value) ? value.slice(0, 10_000) : []) {
     const date = normalizedUsageDay(rawRow?.date);
     if (!date || !Array.isArray(rawRow?.models)) continue;
-    const normalizedModels = rawRow.models.slice(0, 100).map(normalizeCostModel);
+    const normalizedModels = rawRow.models.slice(0, 512).map(row => normalizeCostModel(row, date));
     const unknownModels = normalizedModels.filter(model => model.model === "unknown");
     rows.push({
       date,
@@ -954,6 +620,37 @@ function combineDailyUsage(collections) {
   })).sort((left, right) => left.date.localeCompare(right.date));
 }
 
+function normalizeModelTotals(models, dailyUsage) {
+  const bySource = new Map();
+  for (const day of dailyUsage) for (const row of day.models) {
+    const key = sourceKey(row);
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(row);
+  }
+  return models.slice(0, 512).map(row => normalizeCostModel(
+    row?.model ? restorePeriods(row, bySource.get(sourceKey(row))) : row
+  ));
+}
+
+// Legacy per-file amounts were rounded before summation. Recover a failed
+// daily check from those smaller rows only when all physical counters match.
+function recoverTimedDays(days, entries) {
+  const pending = new Map();
+  for (const day of days) for (const row of day.models) {
+    if (row.periodPending && pricingCalendar(row.model)) pending.set(day.date + sourceKey(row), []);
+  }
+  if (!pending.size || !entries.length) return;
+  for (const entry of entries) for (const day of entry.dailyUsage) for (const row of day.models) {
+    pending.get(day.date + sourceKey(row))?.push(row);
+  }
+  for (const day of days) day.models = day.models.map(row => {
+    const parts = pending.get(day.date + sourceKey(row));
+    if (!parts?.length) return row;
+    const restored = restorePeriods(row, parts);
+    return restored === row ? row : normalizeCostModel(restored, day.date);
+  });
+}
+
 function normalizeRolloutEntry(value) {
   if (
     !value ||
@@ -965,7 +662,8 @@ function normalizeRolloutEntry(value) {
     !Array.isArray(value.models) ||
     !Array.isArray(value.dailyUsage)
   ) return null;
-  const normalizedModels = value.models.slice(0, 100).map(normalizeCostModel);
+  const dailyUsage = normalizeDailyUsageRows(value.dailyUsage);
+  const normalizedModels = normalizeModelTotals(value.models, dailyUsage);
   const unknownModels = normalizedModels.filter(model => model.model === "unknown");
   const unattributedUsage = normalizeUnattributedUsage(value, unknownModels);
   return {
@@ -973,7 +671,7 @@ function normalizeRolloutEntry(value) {
     fingerprint: value.fingerprint,
     size: normalizeCount(value.size),
     models: normalizedModels.filter(model => model.model !== "unknown"),
-    dailyUsage: normalizeDailyUsageRows(value.dailyUsage),
+    dailyUsage,
     ...unattributedUsage,
     duplicateEvents: normalizeCount(value.duplicateEvents),
     observedAt: normalizeCount(value.observedAt),
@@ -981,6 +679,10 @@ function normalizeRolloutEntry(value) {
     scanComplete: value.scanComplete !== false,
     scanState: value.scanState && typeof value.scanState === "object" ? value.scanState : null,
     scanEpoch: normalizeCount(value.scanEpoch),
+    sourceVersion: normalizeCount(value.sourceVersion),
+    rateVersion: normalizeCount(value.rateVersion),
+    compressed: Boolean(value.compressed),
+    sourceDeferred: Boolean(value.sourceDeferred),
     usageAdapterVersion: normalizeCount(value.usageAdapterVersion)
   };
 }
@@ -989,6 +691,9 @@ function preferRolloutEntry(existing, candidate) {
   if (!existing) return candidate;
   if (!candidate) return existing;
   if ((candidate.scanEpoch || 0) !== (existing.scanEpoch || 0)) return (candidate.scanEpoch || 0) > (existing.scanEpoch || 0) ? candidate : existing;
+  if (candidate.sourceVersion !== existing.sourceVersion) return candidate.sourceVersion > existing.sourceVersion ? candidate : existing;
+  if (candidate.fingerprint === existing.fingerprint && candidate.scanComplete && existing.scanComplete &&
+      candidate.rateVersion !== existing.rateVersion) return candidate.rateVersion > existing.rateVersion ? candidate : existing;
   if (candidate.scanState && existing.scanState && candidate.byteOffset !== existing.byteOffset) return candidate.byteOffset > existing.byteOffset ? candidate : existing;
   if (candidate.fingerprint === existing.fingerprint) {
     return candidate.observedAt >= existing.observedAt ? candidate : existing;
@@ -998,6 +703,43 @@ function preferRolloutEntry(existing, candidate) {
     modelsContainAtLeast(candidate.models, existing.models)
   ) return candidate;
   return existing;
+}
+
+function coversRecordedVolume(candidate, old) {
+  const totals = row => [row.unattributedInputTokens, row.unattributedOutputTokens]
+    .map((n, i) => row.models.reduce((sum, model) => sum + (i ? model.outputTokens : model.inputTokens), n || 0));
+  const current = totals(candidate);
+  return totals(old).every((value, i) => current[i] >= value);
+}
+
+function acceptRollout(existing, candidate, manualRebuild = false) {
+  if (!existing || manualRebuild || !candidate.scanComplete) return candidate;
+  const previousBytes = existing.byteOffset ?? existing.size;
+  const shorter = candidate.byteOffset < previousBytes;
+  // Archive compaction may have removed the beginning of a conversation.
+  // Do not replace richer counters or assign the missing portion to a route.
+  if ((!shorter && existing.usageAdapterVersion !== USAGE_ADAPTER_VERSION) ||
+      coversRecordedVolume(candidate, existing)) return candidate;
+  const retained = models => models.map(row => row.usageSource && row.usageSource !== "legacy"
+    ? row : { ...row, usageSource: "unknown" });
+  return { ...existing, models: retained(existing.models),
+    dailyUsage: existing.dailyUsage.map(day => ({ ...day, models: retained(day.models) })),
+    sourceVersion: SOURCE_VERSION, sourceDeferred: true, fingerprint: candidate.fingerprint,
+    compressed: candidate.compressed, scanState: null, scanComplete: true };
+}
+
+// Re-read only the entries where a price change cannot be reconstructed
+// from stored weights. A price refresh never creates a new counter lineage.
+function needsTimedReplay(entry) {
+  if (entry.rateVersion >= RATE_VERSION || entry.sourceDeferred) return false;
+  return entry.models.some(row => {
+    if (row.periodPending) return true;
+    const name = canonicalModelName(row.model);
+    if (!Object.hasOwn(FAST_FACTORS, name) && !hasTierChange(name)) return false;
+    const units = row.pricingUnits;
+    return !units || row.longContextRequests || units.output !== row.outputTokens ||
+      units.input + units.cached + units.write + units.writeLong !== row.inputTokens;
+  });
 }
 
 class CodexCostUsageReader {
@@ -1019,9 +761,11 @@ class CodexCostUsageReader {
     this.cachedResult = null;
     this.cachedAt = 0;
     this.fullScanRequested = false;
+    this.input = new RolloutInput();
+    this.backoff = new ScanBackoff();
   }
 
-  requestFullScan() { this.fullScanRequested = true; this.cachedAt = 0; }
+  requestFullScan() { this.fullScanRequested = true; this.cachedAt = 0; this.backoff = new ScanBackoff(); }
 
   async read(now = Date.now(), previousSnapshot = null, { force = false } = {}) {
     if (!this.configuredRoots) {
@@ -1068,6 +812,7 @@ class CodexCostUsageReader {
     // Counter interpretation changed, not prices. Replace readable entries in
     // bounded passes while retaining committed records until replacement EOF.
     const restarting = this.fullScanRequested || Boolean(previous && previous.usageAdapterVersion !== USAGE_ADAPTER_VERSION);
+    const manualRebuild = this.fullScanRequested || (!restarting && Boolean(previous?.manualRebuild));
     const generation = restarting ? Math.max(now, (previous?.ledgerGeneration || 0) + 1) : previous?.ledgerGeneration || 0;
     const rescanWork = restarting ? {} : { ...(previous?.rescanWork || {}) };
     const rescanPending = new Set(restarting ? inventory.map(persistedRolloutId) : previous?.rescanPending || []);
@@ -1077,7 +822,16 @@ class CodexCostUsageReader {
     for (const file of visibleInventory) {
       const id = persistedRolloutId(file);
       const entry = previousEntries.get(id);
-      if (entry && entry.usageAdapterVersion !== USAGE_ADAPTER_VERSION) rescanPending.add(id);
+      if (entry && needsTimedReplay(entry)) rescanPending.add(id);
+      if (entry && !entry.sourceDeferred && entry.usageAdapterVersion !== USAGE_ADAPTER_VERSION) rescanPending.add(id);
+      // Never reset a generation for source attribution. Only re-project
+      // available resumable entries, retaining the committed copy up to EOF.
+      if (entry?.scanState && !entry.sourceVersion && (file.compressed || file.size >= entry.size)) rescanPending.add(id);
+      if (entry && (Boolean(entry.compressed) !== file.compressed ||
+          (file.compressed || entry.sourceDeferred) && entry.fingerprint !== rolloutFingerprint(file))) rescanPending.add(id);
+      if (rescanWork[id] && (Boolean(rescanWork[id].compressed) !== file.compressed ||
+          file.compressed && rescanWork[id].fingerprint !== rolloutFingerprint(file))) delete rescanWork[id];
+      if (rescanWork[id] && (!rescanWork[id].sourceVersion || rescanWork[id].rateVersion !== RATE_VERSION)) delete rescanWork[id];
     }
     const changed = visibleInventory.filter(file => {
       const existing = previousEntries.get(persistedRolloutId(file));
@@ -1087,17 +841,21 @@ class CodexCostUsageReader {
     let remaining = this.maxTotalBytes;
     const selectedIds = new Set();
     let scanFailed = false;
-    for (const file of changed.slice().reverse().slice(0, this.maxFiles)) {
+    const priority = file => !file.compressed ? 0 : file.path === this.input.current?.path ? 1 : 2;
+    const ordered = changed.filter(file => !this.backoff.blocked(file, now)).reverse().sort((a,b) => priority(a) - priority(b));
+    if (this.input.current && !changed.some(file => file.path === this.input.current.path)) await this.input.close();
+    for (const file of ordered.slice(0, this.maxFiles)) {
       if (remaining <= 0) break;
       try {
         const id = persistedRolloutId(file);
         const existing = previousEntries.get(id);
         // During a manual rebuild, retain the old committed entry until the
         // replacement has reached EOF. Its separate numeric work state resumes.
-        const rebuilding = rescanPending.has(id);
+        const rebuilding = rescanPending.has(id) || (file.compressed && !existing);
+        if (rebuilding) rescanPending.add(id);
         let work = rebuilding ? rescanWork[id] || null : existing;
-        if (work?.byteOffset > file.size) {
-          if (!rebuilding) { scanFailed = true; continue; }
+        if (!file.compressed && work?.byteOffset > file.size) {
+          if (!rebuilding) { this.backoff.defer(file, now); scanFailed = true; continue; }
           // Restart only the explicitly requested replacement when its source
           // is truncated. Keep the committed record until the new EOF.
           work = null;
@@ -1109,12 +867,15 @@ class CodexCostUsageReader {
         if (rebuilding && !candidate.scanComplete) {
           rescanWork[id] = candidate;
         } else {
-          previousEntries.set(id, candidate);
+          previousEntries.set(id, rebuilding ? acceptRollout(existing, candidate, manualRebuild) : candidate);
           rescanPending.delete(id);
           delete rescanWork[id];
         }
       } catch {
         scanFailed = true;
+        this.backoff.defer(file, now);
+        // The failing decoder may already have consumed the entire byte budget.
+        break;
       }
     }
 
@@ -1128,7 +889,7 @@ class CodexCostUsageReader {
     const pendingFiles = changed.filter(file => !selectedIds.has(persistedRolloutId(file)));
     const legacyStale = visibleInventory.filter(file => {
       const entry = previousEntries.get(persistedRolloutId(file));
-      return entry && !entry.scanState && entry.fingerprint !== rolloutFingerprint(file);
+      return entry && (entry.sourceDeferred || (!entry.scanState && entry.fingerprint !== rolloutFingerprint(file)));
     }).length + [...previousEntries.values()].filter(entry => entry.usageAdapterVersion !== USAGE_ADAPTER_VERSION && !inventoryIds.has(entry.id)).length;
     const indexComplete = (
       pendingFiles.length === 0 &&
@@ -1144,8 +905,19 @@ class CodexCostUsageReader {
       scanned: true,
       ledgerGeneration: generation,
       rescanPending: [...rescanPending],
+      manualRebuild: manualRebuild && rescanPending.size > 0,
       rescanWork,
-      scanProgress: { totalFiles: inventory.length, pendingFiles: rescanPending.size || visibleInventory.filter(file => !previousEntries.has(persistedRolloutId(file)) || previousEntries.get(persistedRolloutId(file)).scanComplete === false).length, legacyStale, bytesRead: this.maxTotalBytes - remaining, rebuilding: rescanPending.size > 0 },
+      scanProgress: {
+        totalFiles: inventory.length, compressedFiles: inventory.filter(file => file.compressed).length,
+        deferredFiles: changed.filter(file => this.backoff.blocked(file, now)).length,
+        retainedFiles: rolloutIndex.filter(entry => entry.sourceDeferred || !inventoryIds.has(entry.id)).length,
+        pendingFiles: visibleInventory.filter(file => {
+          const id = persistedRolloutId(file), entry = previousEntries.get(id);
+          return rescanPending.has(id) || !entry || entry.scanComplete === false ||
+            Boolean(entry.scanState && entry.fingerprint !== rolloutFingerprint(file));
+        }).length,
+        legacyStale, bytesRead: this.maxTotalBytes - remaining, rebuilding: rescanPending.size > 0
+      },
       schemaVersion: COST_SNAPSHOT_SCHEMA_VERSION,
       usageAdapterVersion: USAGE_ADAPTER_VERSION,
       pricingDate: PRICING_DATE,
@@ -1153,7 +925,7 @@ class CodexCostUsageReader {
         (total, model) => total + (model.estimatedCostUsd || 0),
         0
       ).toFixed(6)),
-      hasUnpricedModels: models.some(model => !model.priced),
+      hasUnpricedModels: models.some(model => !model.priced || model.pricingPartial),
       hasUnattributedUsage: unattributedUsage.unattributedRequestCount > 0,
       ...unattributedUsage,
       models,
@@ -1176,14 +948,22 @@ class CodexCostUsageReader {
   async scanChunk(file, existing, budget, now) {
     const accumulator = createAccumulator();
     if (existing) {
-      accumulator.models = new Map(existing.models.map(m => [m.model, { ...m }]));
+      // Mutable scan weights and pending mirror pairs must never alias the
+      // previously committed ledger, especially if a chunk fails halfway.
+      const resumeModels = rows => new Map(rows.map(m => [sourceKey(m), {
+        ...m, pricingUnits: m.pricingUnits && { ...m.pricingUnits },
+        periodUnits: m.periodUnits && structuredClone(m.periodUnits),
+        pricingPending: m.untimedRequests ? false : m.pricingPending
+      }]));
+      accumulator.models = resumeModels(existing.models);
       accumulator.unattributedUsage = Object.fromEntries(Object.keys(accumulator.unattributedUsage).map(key => [key, normalizeCount(existing['unattributed' + key[0].toUpperCase() + key.slice(1)])]));
-      accumulator.dailyUsage = new Map(existing.dailyUsage.map(row => [row.date, { date: row.date, models: new Map(row.models.map(m => [m.model, { ...m }])), unattributedUsage: Object.fromEntries(Object.keys(accumulator.unattributedUsage).map(key => [key, normalizeCount(row['unattributed' + key[0].toUpperCase() + key.slice(1)])])) }]));
-      accumulator.lastCharge = existing.scanState?.lastCharge;
+      accumulator.dailyUsage = new Map(existing.dailyUsage.map(row => [row.date, { date: row.date, models: resumeModels(row.models), unattributedUsage: Object.fromEntries(Object.keys(accumulator.unattributedUsage).map(key => [key, normalizeCount(row['unattributed' + key[0].toUpperCase() + key.slice(1)])])) }]));
+      accumulator.lastCharge = structuredClone(existing.scanState?.lastCharge);
       accumulator.activeModel = normalizeModelName(existing.scanState?.activeModel);
+      accumulator.usageSource = normalizeSource(existing.scanState?.usageSource);
       for (const key of ["appliedTier", "turnTier", "startTier"]) accumulator[key] = normalizeServiceTier(existing.scanState?.[key]);
       accumulator.seenUsage = new Set(existing.scanState?.seenUsage || []);
-      accumulator.usageMirrors = existing.scanState?.usageMirrors || {};
+      accumulator.usageMirrors = structuredClone(existing.scanState?.usageMirrors || {});
       accumulator.duplicateEvents = existing.duplicateEvents || 0;
     }
     const decoder = new StringDecoder('utf8');
@@ -1191,33 +971,28 @@ class CodexCostUsageReader {
       decoder.write(Buffer.from(existing.scanState.decoder.bytes || []));
     }
     let projector = new CostRecordProjector(existing?.scanState?.projector);
-    let offset = existing?.byteOffset || 0, bytesRead = 0;
-    const handle = await fsp.open(file.path, 'r');
-    const buffer = Buffer.alloc(Math.min(65536, budget));
-    try {
-      while (offset < file.size && bytesRead < budget) {
-        const read = await handle.read(buffer, 0, Math.min(buffer.length, budget - bytesRead, file.size - offset), offset);
-        if (!read.bytesRead) break;
-        offset += read.bytesRead; bytesRead += read.bytesRead;
-        const pieces = decoder.write(buffer.subarray(0, read.bytesRead)).split('\n');
-        for (let i = 0; i < pieces.length; i++) {
-          projector.feed(pieces[i]);
-          if (i < pieces.length - 1) {
-            const record = projector.result();
-            if (record) consumeRolloutLine(accumulator, JSON.stringify(record));
-            projector = new CostRecordProjector();
-          }
+    const { offset, bytesRead, eof } = await this.input.consume(file, existing?.byteOffset || 0, budget, buffer => {
+      const pieces = decoder.write(buffer).split("\n");
+      for (let i = 0; i < pieces.length; i++) {
+        projector.feed(pieces[i]);
+        if (i < pieces.length - 1) {
+          const record = projector.result();
+          if (record) consumeRolloutLine(accumulator, JSON.stringify(record));
+          projector = new CostRecordProjector();
         }
       }
-      if (offset === file.size && projector.result()) {
-        consumeRolloutLine(accumulator, JSON.stringify(projector.result()));
-        projector = new CostRecordProjector();
-      }
-    } finally { await handle.close(); }
+    });
+    if (eof && projector.result()) {
+      consumeRolloutLine(accumulator, JSON.stringify(projector.result()));
+      projector = new CostRecordProjector();
+    }
+    const complete = eof && !decoder.lastNeed && (projector.ignored || !projector.stack.length);
+    if (file.compressed && eof && !complete) throw new Error("INCOMPLETE_ARCHIVE");
     const snapshot = finalizeAccumulator(accumulator, { observedAt: now });
-    return { ...snapshot, usageAdapterVersion: USAGE_ADAPTER_VERSION, id: persistedRolloutId(file), fingerprint: rolloutFingerprint(file), size: file.size,
-      byteOffset: offset, scanComplete: offset === file.size && !decoder.lastNeed && (projector.ignored || !projector.stack.length),
-      scanState: { lastCharge: accumulator.lastCharge, activeModel: accumulator.activeModel, appliedTier: accumulator.appliedTier, turnTier: accumulator.turnTier, startTier: accumulator.startTier, seenUsage: [...accumulator.seenUsage], usageMirrors: accumulator.usageMirrors, projector: projector.snapshot(),
+    return { ...snapshot, usageAdapterVersion: USAGE_ADAPTER_VERSION, sourceVersion: SOURCE_VERSION, rateVersion: RATE_VERSION,
+      id: persistedRolloutId(file), fingerprint: rolloutFingerprint(file), size: file.size,
+      byteOffset: offset, scanComplete: complete, compressed: file.compressed,
+      scanState: complete && file.compressed ? null : { usageSource: accumulator.usageSource, lastCharge: accumulator.lastCharge, activeModel: accumulator.activeModel, appliedTier: accumulator.appliedTier, turnTier: accumulator.turnTier, startTier: accumulator.startTier, seenUsage: [...accumulator.seenUsage], usageMirrors: accumulator.usageMirrors, projector: projector.snapshot(),
         decoder: { bytes: [...decoder.lastChar.subarray(0, decoder.lastNeed ? decoder.lastTotal - decoder.lastNeed : 0)] } }, bytesRead };
   }
 }
@@ -1230,7 +1005,7 @@ function publicPricing(pricing) {
     contextThreshold: pricing.contextThreshold ?? (pricing.longContext ? LONG_CONTEXT_THRESHOLD : null), contextInclusive: Boolean(pricing.contextInclusive) };
 }
 
-function normalizeCostModel(value) {
+function normalizeCostModel(value, day) {
   const model = normalizeModelName(value?.model);
   const inputTokens = normalizeCount(value?.inputTokens);
   const cachedInputTokens = Math.min(inputTokens, normalizeCount(value?.cachedInputTokens));
@@ -1240,44 +1015,67 @@ function normalizeCostModel(value) {
   );
   const outputTokens = normalizeCount(value?.outputTokens);
   const cacheWriteLongInputTokens = Math.min(cacheWriteInputTokens, normalizeCount(value?.cacheWriteLongInputTokens));
-  const reasoningOutputTokens = normalizeCount(value?.reasoningOutputTokens);
+  const reasoningOutputTokens = Math.min(outputTokens, normalizeCount(value?.reasoningOutputTokens));
   const pricing = getModelPricing(model);
+  const requests = normalizeCount(value?.requestCount);
+  const untimed = Math.min(requests, normalizeCount(value?.untimedRequests));
+  const missingTime = untimed > 0 && untimed === requests;
+  const timed = Boolean(pricing?.ratePeriod);
   let estimatedCostUsd = pricing && Number.isFinite(value?.estimatedCostUsd)
     ? Math.max(0, value.estimatedCostUsd)
     : null;
   let units = value?.pricingShape === pricingShape(pricing || {}) ? normalizePricingUnits(value?.pricingUnits) : null;
+  if (timed && units && inputTokens + outputTokens && !UNIT_KEYS.some(key => units[key] > 0)) units = null;
   let pending = Boolean(value?.pricingPending || pricing && !Number.isFinite(value?.estimatedCostUsd));
   const threshold = pricing?.contextThreshold ?? (pricing?.longContext ? LONG_CONTEXT_THRESHOLD : null);
   const provablyShort = threshold === null || (pricing?.contextInclusive ? inputTokens < threshold : inputTokens <= threshold);
-  if (pricing && !units && provablyShort) {
-    units = usagePricingUnits(pricing, { inputTokens, cachedInputTokens, cacheWriteInputTokens, cacheWriteLongInputTokens, outputTokens }).units;
+  if (pricing && !units && !untimed && !value?.pricingPartial && !value?.periodPending &&
+      (provablyShort || day && value?.longContextRequests === 0 && timed)) {
+    const candidate = { input: inputTokens - cachedInputTokens - cacheWriteInputTokens, cached: cachedInputTokens,
+      write: cacheWriteInputTokens - cacheWriteLongInputTokens, writeLong: cacheWriteLongInputTokens, output: outputTokens };
+    // Some legacy daily rows lack weights. A recorded zero long-call count
+    // plus agreement with the old unboosted quote proves the linear split.
+    const oldCost = value?.pricing && priceUnits(value.pricing, candidate);
+    if (provablyShort && (!timed || !value.pricing || !Number.isFinite(estimatedCostUsd)) ||
+        Number.isFinite(oldCost) && Number.isFinite(estimatedCostUsd) &&
+        Math.abs(oldCost - estimatedCostUsd) <= 0.00000101) units = candidate;
   }
   const shapeChanged = pricing && (value?.pricingShape && value.pricingShape !== pricingShape(pricing) ||
     value?.pricing && Object.hasOwn(value.pricing, "contextThreshold") && value.pricing.contextThreshold !== threshold);
   const rateChanged = shapeChanged || pricing && value?.pricing &&
     (["input", "cachedInput", "cacheWrite", "output"].some(key => value.pricing[key] !== pricing[key]) ||
       Object.hasOwn(value.pricing, "cacheWriteLong") && value.pricing.cacheWriteLong !== pricing.cacheWriteLong);
-  const needsPrice = pricing && (value?.priced === false || pending || rateChanged || units);
+  const quote = units && timed ? periodQuote(model, units, value.periodUnits, day, value?.longContextRequests) : null;
+  const unresolved = missingTime || timed && quote?.cost == null;
+  const partial = !unresolved && Boolean(untimed || value?.pricingPartial);
+  const retained = value?.retainedCostUsd ?? (unresolved ? estimatedCostUsd : null);
+  const needsPrice = pricing && (unresolved || value?.priced === false || pending || rateChanged || units);
   if (needsPrice) {
-    const recalculated = units ? priceUnits(pricing, units) : null;
+    const recalculated = unresolved ? null : quote ? quote.cost : units ? priceUnits(pricing, units, value?.longContextRequests) : null;
     pending = recalculated === null;
-    if (recalculated !== null) estimatedCostUsd = Math.round((recalculated + Math.max(1, recalculated) * Number.EPSILON) * 1e6) / 1e6;
+    estimatedCostUsd = pending ? null : Math.round((recalculated + Math.max(1, recalculated) * Number.EPSILON) * 1e6) / 1e6;
   }
   return {
     model,
+    usageSource: normalizeSource(value?.usageSource),
     inputTokens,
     cachedInputTokens,
     cacheWriteInputTokens,
     cacheWriteLongInputTokens,
     outputTokens,
     reasoningOutputTokens,
-    requestCount: normalizeCount(value?.requestCount),
+    requestCount: requests,
     longContextRequests: normalizeCount(value?.longContextRequests),
     cacheHitRate: inputTokens ? Number((cachedInputTokens / inputTokens * 100).toFixed(2)) : 0,
     estimatedCostUsd,
     priced: Boolean(pricing) && !pending && estimatedCostUsd !== null,
     pricingPending: pending,
+    ...(partial ? { pricingPartial: true } : {}),
+    ...(unresolved || partial ? { periodPending: true } : {}),
+    ...(untimed ? { untimedRequests: untimed } : {}),
+    ...(Number.isFinite(retained) && retained >= 0 ? { retainedCostUsd: retained } : {}),
     pricingUnits: units,
+    ...(quote?.groups ? { periodUnits: quote.groups } : {}),
     pricingShape: units && pricing ? pricingShape(pricing) : null,
     pricing: publicPricing(pricing)
   };
@@ -1323,16 +1121,25 @@ function normalizeCostSnapshot(value) {
     [6, COST_SNAPSHOT_SCHEMA_VERSION].includes(value.schemaVersion) &&
     Array.isArray(value.dailyUsage)
   );
-  const normalizedModels = value.models.slice(0, 100).map(normalizeCostModel);
-  const unknownModels = normalizedModels.filter(model => model.model === "unknown");
-  const models = normalizedModels.filter(model => model.model !== "unknown");
+  const dailyUsage = isCurrentSchema ? normalizeDailyUsageRows(value.dailyUsage) : [];
   const rolloutIndex = isCurrentSchema && Array.isArray(value.rolloutIndex)
     ? value.rolloutIndex
       .map(normalizeRolloutEntry)
       .filter(Boolean)
     : [];
-  const dailyUsage = isCurrentSchema ? normalizeDailyUsageRows(value.dailyUsage) : [];
+  recoverTimedDays(dailyUsage, rolloutIndex);
+  const normalizedModels = normalizeModelTotals(value.models, dailyUsage);
+  const unknownModels = normalizedModels.filter(model => model.model === "unknown");
+  const models = normalizedModels.filter(model => model.model !== "unknown");
   const unattributedUsage = normalizeUnattributedUsage(value, unknownModels);
+  const rescanPending = Array.isArray(value.rescanPending) ? value.rescanPending.filter(id =>
+    typeof id === "string" && /^[a-f0-9]{64}$/.test(id)) : [];
+  const rescanWork = {};
+  for (const id of rescanPending) {
+    const work = normalizeRolloutEntry(value.rescanWork?.[id]);
+    if (work?.id === id && work.rateVersion === RATE_VERSION && work.scanState &&
+        !work.scanComplete && work.byteOffset !== null) rescanWork[id] = work;
+  }
   return {
     schemaVersion: isCurrentSchema ? COST_SNAPSHOT_SCHEMA_VERSION : 1,
     usageAdapterVersion: normalizeCount(value.usageAdapterVersion),
@@ -1341,7 +1148,7 @@ function normalizeCostSnapshot(value) {
       (total, model) => total + (model.estimatedCostUsd || 0),
       0
     ),
-    hasUnpricedModels: models.some(model => !model.priced),
+    hasUnpricedModels: models.some(model => !model.priced || model.pricingPartial),
     hasUnattributedUsage: unattributedUsage.unattributedRequestCount > 0,
     ...unattributedUsage,
     models,
@@ -1353,19 +1160,20 @@ function normalizeCostSnapshot(value) {
     indexComplete: isCurrentSchema && value.indexComplete === true,
     rolloutIndex,
     ledgerGeneration: normalizeCount(value.ledgerGeneration),
-    rescanPending: Array.isArray(value.rescanPending) ? value.rescanPending.filter(id => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id)) : [],
-    rescanWork: value.rescanWork || {},
+    rescanPending,
+    rescanWork,
+    manualRebuild: Boolean(value.manualRebuild),
     scanProgress: value.scanProgress || null
   };
 }
 
 function publicCostSnapshot(snapshot, rawSnapshot = snapshot) {
   if (!snapshot) return null;
-  const { rolloutIndex, dailyUsage, indexComplete, schemaVersion, rescanPending, rescanWork, ...publicSnapshot } = snapshot;
+  const { rolloutIndex, dailyUsage, indexComplete, schemaVersion, rescanPending, rescanWork, manualRebuild, ...publicSnapshot } = snapshot;
   const entries = rawSnapshot.rolloutIndex || [];
   // v4 changes price weights only. v3 physical Token counts remain usable during backfill.
   const verifiedCounts = version => version === 3 || version === USAGE_ADAPTER_VERSION;
-  const verified = entries.filter(entry => verifiedCounts(entry.usageAdapterVersion) && !entry.scanState?.usageMirrors?.pending);
+  const verified = entries.filter(entry => !entry.sourceDeferred && verifiedCounts(entry.usageAdapterVersion) && !entry.scanState?.usageMirrors?.pending);
   const aggregateVerified = !entries.length && verifiedCounts(rawSnapshot.usageAdapterVersion);
   const unverifiedTokenFiles = entries.length ? entries.length - verified.length
     : !aggregateVerified && rawSnapshot.models.length ? Math.max(1, rawSnapshot.filesScanned) : 0;
@@ -1390,7 +1198,7 @@ function publicCostSnapshot(snapshot, rawSnapshot = snapshot) {
 
 function projectCostSnapshot(snapshot, accountUsage) {
   return calibrateCostSnapshot(snapshot, accountUsage,
-    model => getModelPricing(model)?.vendor === "OpenAI");
+    model => nativeChannel(model.usageSource) && getModelPricing(model.model)?.vendor === "OpenAI");
 }
 function reconcileCostSnapshots(values) {
   const normalized = (Array.isArray(values) ? values : [])
@@ -1438,13 +1246,14 @@ function reconcileCostSnapshots(values) {
     ledgerGeneration: generation,
     rescanPending: newest.rescanPending,
     rescanWork: newest.rescanWork,
+    manualRebuild: newest.manualRebuild,
     scanProgress: newest.scanProgress,
     pricingDate: PRICING_DATE,
     estimatedCostUsd: Number(models.reduce(
       (total, model) => total + (model.estimatedCostUsd || 0),
       0
     ).toFixed(6)),
-    hasUnpricedModels: models.some(model => !model.priced),
+    hasUnpricedModels: models.some(model => !model.priced || model.pricingPartial),
     hasUnattributedUsage: unattributedUsage.unattributedRequestCount > 0,
     ...unattributedUsage,
     models,
@@ -1526,8 +1335,10 @@ function normalizeCodexCostUsageResult(
 
 module.exports = {
   CodexCostUsageReader,
+  acceptRollout,
   LONG_CONTEXT_THRESHOLD,
   MODEL_PRICING,
+  getModelPricing,
   PRICING_DATE,
   calculateUsageCost,
   normalizeCodexCostUsageResult,

@@ -7,15 +7,16 @@ const { MonitorUpdater } = require("./monitor-updater");
 const { AccountProfileReader } = require("./account-profile");
 const { NotificationCenter } = require("./notification-center");
 const { JsonStore, isStateWriteError } = require("./store");
-const { readManualUsage, saveManualUsage, changeManualUsage } = require("./manual-usage-store");
+const { BackgroundQuotaStore } = require("./background-quota-store");
+const { normalizeAttribution } = require("./usage-ledgers");
 const { combineTokenUsage } = require("./token-usage");
 const { focusCodexWindow } = require("./codex-window-focus");
 const crypto = require("node:crypto");
 const { restoreDesktopWindow, normalizeAppearance, migrateDesktopSettings } = require("./desktop-settings");
 const { MAX_BYTES: MAX_BACKGROUND_BYTES, imageDimensions, decodeDataUrl, normalizeCrop } = require("./background-image");
 const { discoverCodexSources } = require("./codex-sources");
-const { MODEL_PRICING, PRICING_DATE } = require("./codex-cost-usage");
-const { SOURCES } = require("./model-pricing-catalog");
+const { MODEL_PRICING } = require("./codex-cost-usage");
+const { pricingDirectory, isPricingSource } = require("./pricing-directory");
 const { PetController } = require("./pet-controller");
 const { saveAppearanceSettings } = require("./appearance-store");
 const { installWindowCorners } = require("./window-shape");
@@ -53,8 +54,13 @@ function getLocalizedAppName() {
   return isChinese() ? DISPLAY_NAME.zh : DISPLAY_NAME.en;
 }
 
-function manualUsagePath() {
-  return path.join(app.getPath("userData"), "manual-usage.json");
+function readUsageAttribution() {
+  const file = path.join(app.getPath("userData"), "usage-attribution.json");
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > 32768) return {};
+    return normalizeAttribution(JSON.parse(fs.readFileSync(file, "utf8")), MODEL_PRICING);
+  } catch { return {}; }
 }
 
 function createTrayIcon() {
@@ -266,10 +272,7 @@ function buildTrayMenu() {
     { type: "separator" },
     {
       label: zh ? "退出" : "Quit",
-      click: () => {
-        isQuitting = true;
-        app.quit();
-      }
+      click: () => app.quit()
     }
   ]);
 }
@@ -342,14 +345,8 @@ function registerIpc() {
   ipcMain.handle("pet:enter", event => event.sender === window?.webContents ? enterPetMode() : false);
   ipcMain.handle("pet:settings", (event, value) => event.sender === window?.webContents
     ? petController.updateSettings(value && typeof value === "object" ? value : {}) : null);
-  ipcMain.handle("pricing:read", () => ({ date: PRICING_DATE, models: Object.entries(MODEL_PRICING).map(([model, price]) => ({ model, ...price, vendor: price.vendor || "OpenAI", source: price.source || SOURCES.OpenAI })) }));
-  ipcMain.handle("pricing:openSource", (_event, url) => Object.values(SOURCES).includes(url) ? shell.openExternal(url) : false);
-  ipcMain.handle("manual-usage:read", () => readManualUsage(manualUsagePath()));
-  ipcMain.handle("manual-usage:save", (_event, value) => saveManualUsage(manualUsagePath(), value));
-  ipcMain.handle("manual-usage:change", (event, change) => {
-    if (!window || window.isDestroyed() || event.sender !== window.webContents) throw new Error("Invalid manual usage sender");
-    return changeManualUsage(manualUsagePath(), change);
-  });
+  ipcMain.handle("pricing:read", pricingDirectory);
+  ipcMain.handle("pricing:openSource", (_event, url) => isPricingSource(url) ? shell.openExternal(url) : false);
   const fromWorkspace = fn => (event, ...args) =>
     window && !window.isDestroyed() && event.sender === window.webContents &&
     event.senderFrame === window.webContents.mainFrame ? fn(...args) : null;
@@ -361,7 +358,7 @@ function registerIpc() {
   ipcMain.handle("monitor-update:check", fromWorkspace(() => monitorUpdater?.check()));
   ipcMain.handle("monitor-update:download", fromWorkspace(version => monitorUpdater?.download(version)));
   ipcMain.handle("monitor-update:install", fromWorkspace(() => monitorUpdater?.install()));
-  ipcMain.handle("quota:read", () => realtimeSync.refresh({ forceCheckpoints: true }));
+  ipcMain.handle("quota:read", fromWorkspace(() => realtimeSync.refresh({ forceCheckpoints: true })));
   ipcMain.handle("cost:rescan", async () => {
     const result = await quotaService.rescanCost();
     realtimeSync.requestRemote();
@@ -383,13 +380,14 @@ function registerIpc() {
       observedAt: Number.isFinite(result.observedAt) ? result.observedAt : null
     };
   });
-  ipcMain.handle("settings:read", () => ({
+  ipcMain.handle("settings:read", fromWorkspace(() => ({
     monitorVersion: app.getVersion(), language: store.get("language", "zh"),
+    usageAttribution: readUsageAttribution(),
     alwaysOnTop: store.get("alwaysOnTop", false), closeBehavior: store.get("closeBehavior", "tray"),
     appearance: normalizeAppearance(store.get("appearance")),
     petSettings: petController.preferences(),
     backgroundDataUrl: getBackgroundDataUrl(), backgroundOpacity: store.get("backgroundOpacity", 0.34)
-  }));
+  })));
   ipcMain.handle("settings:language", (_event, language) => {
     const next = language === "en" ? "en" : "zh";
     store.set("language", next); window?.setTitle(getLocalizedAppName()); petController?.publish(); updateTray(); return next;
@@ -449,7 +447,7 @@ function registerIpc() {
   ipcMain.on("window:hide", hideAppWindows);
 }
 
-if (hasSingleInstanceLock) app.whenReady().then(() => {
+if (hasSingleInstanceLock) app.whenReady().then(async () => {
   // The workbench is light; tray artwork independently follows the system UI.
   nativeTheme.themeSource = "light";
   app.setName(APP_NAME);
@@ -474,7 +472,7 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     onRestore: showWindow, onHide: hideAppWindows, onQuit: () => app.quit(),
     onSettings: settings => window?.webContents.send("pet:settingsChanged", settings) });
   quotaService = new QuotaService({
-    appStatePath: path.join(app.getPath("userData"), "quota-state.json"),
+    state: new BackgroundQuotaStore(path.join(app.getPath("userData"), "quota-state.json")),
     fetchImpl: (url, options) => net.fetch(url, options)
   });
   accountProfile = new AccountProfileReader({ client: quotaService.client, authPath: quotaService.subscriptionReader.authPath,
@@ -486,7 +484,6 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     onSnapshot: snapshot => { observeNotices(() => notifications.observeSnapshot(snapshot)); window?.webContents.send("quota:snapshot", snapshot); petController.updateTasks(snapshot.activeTasks); },
     onTasks: result => { window?.webContents.send("tasks:snapshot", result); petController.updateTasks(result); }
   });
-  realtimeSync.start();
   quotaService.onCheckpoints = checkpoint => {
     observeNotices(() => notifications.observeCheckpoints(checkpoint));
     if (realtimeSync.latest) realtimeSync.latest = { ...realtimeSync.latest, resetCheckpoints: checkpoint };
@@ -497,7 +494,6 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
       tokenUsage: combineTokenUsage(realtimeSync.latest.tokenUsage, cost) };
     window?.webContents.send("cost:snapshot", cost);
   };
-  quotaService.scheduleCostScan();
   registerIpc();
   createWindow();
   monitorUpdater = new MonitorUpdater({
@@ -514,10 +510,11 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     },
     prepareQuit: async () => {
       await Promise.allSettled([quotaService.inFlight, quotaService.activeTaskInFlight, quotaService.fullScanInFlight, quotaService.costScanInFlight]);
+      if (quotaService.latestTaskRecords) quotaService.state.set("taskPerformanceRecords", quotaService.latestTaskRecords);
+      await quotaService.state.flush();
       saveWindowPosition(window, "windowBounds");
     }
   });
-  monitorUpdater.start();
   tray = new Tray(createTrayIcon());
   tray.setToolTip(getLocalizedAppName());
   tray.setContextMenu(buildTrayMenu());
@@ -525,6 +522,11 @@ if (hasSingleInstanceLock) app.whenReady().then(() => {
     !isAppHidden ? hideAppWindows() : showCurrentMode();
   });
   nativeTheme.on("updated", () => tray?.setImage(createTrayIcon()));
+  await quotaService.ready;
+  if (isQuitting) return;
+  realtimeSync.start();
+  quotaService.scheduleCostScan();
+  monitorUpdater.start();
 }).catch(error => {
   console.error("Monitor startup failed:", error?.code || error?.name || "UNKNOWN");
   try {
@@ -541,13 +543,23 @@ app.on("second-instance", () => {
   showWindow();
 });
 
-app.on("before-quit", () => {
+let flushPending = false;
+app.on("before-quit", event => {
+  if (flushPending) { event.preventDefault(); return; }
+  if (isQuitting) return;
   isQuitting = true;
   saveWindowPosition(window, "windowBounds");
   quotaService?.dispose();
   realtimeSync?.dispose();
   monitorUpdater?.dispose();
   petController?.dispose();
+  if (quotaService?.state) {
+    flushPending = true;
+    event.preventDefault();
+    quotaService.state.close().catch(() => {
+      console.warn("Quota state flush failed; previous snapshot retained");
+    }).finally(() => { flushPending = false; app.quit(); });
+  }
 });
 
 app.on("window-all-closed", () => { if (!tray) app.quit(); });

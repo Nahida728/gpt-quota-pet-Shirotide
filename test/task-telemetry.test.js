@@ -22,7 +22,7 @@ test("completed Codex rollouts show a verified output span and count reasoning o
   assert.equal(task.telemetry.streamingDurationMs, 25500);
   assert.equal(task.telemetry.reasoningOutputTokens, 95);
   assert.equal(task.telemetry.totalTokens, 300);
-  assert.equal(task.telemetry.averageTokensPerSecond, 130 / 30);
+  assert.equal(task.telemetry.averageTokensPerSecond, null);
   const result = normalizeActiveTaskResult({ available: true, tasks: [], terminalTasks: [task] });
   assert.equal(result.lastStreamingTiming.kind, "output-span");
   assert.equal(result.latestTask.models[0].reasoningOutputTokens, 95);
@@ -70,9 +70,9 @@ test("compact task reads preserve offset mirror evidence and unattributed output
   assert.equal(task.unattributedOutputTokens, 40);
   assert.equal(task.models[0].outputTokens, 90); // mirrors counted once
   assert.equal(task.hasUnpricedModels, true);
-  assert.equal(task.telemetry.intervalCount, 3);
-  assert.equal(task.telemetry.peakTokensPerSecond, 8);
-  assert.equal(task.telemetry.minTokensPerSecond, 6);
+  assert.equal(task.telemetry.intervalCount, 0);
+  assert.equal(task.telemetry.peakTokensPerSecond, null);
+  assert.equal(task.telemetry.minTokensPerSecond, null);
   assert.equal(task.telemetry.streamingDurationMs, 8400);
   assert.equal(task.telemetry.serviceTier, "Fast");
 });
@@ -88,15 +88,48 @@ function counter(seconds, total, last = total) {
 const terminal = { startedAt, eventAt: startedAt + 30, durationMs: 30000, firstTokenMs: 1250 };
 const cost = { models: [{ inputTokens: 170, cachedInputTokens: 120, outputTokens: 130 }] };
 
-test("turn telemetry separates total tokens, interval extrema, and whole-turn average", () => {
-  const result = summarizeTaskTelemetry([counter(10, 40), counter(12, 40), counter(20, 130, 90)], terminal, cost);
+function segment(start, end, count, type = "AgentMessage", turn_id = "turn") {
+  return JSON.stringify({ type: "event_msg", timestamp: new Date((startedAt + end) * 1000).toISOString(),
+    payload: { type: "item_completed", turn_id, item: { type, content: "private content" },
+      started_at_ms: (startedAt + start) * 1000, completed_at_ms: (startedAt + end) * 1000, content_token_count: count } });
+}
+
+test("text TPS uses weighted message intervals and rejects replays, reasoning, tools and disconnects", () => {
+  const result = summarizeTaskTelemetry([segment(0, 4, 33, "Reasoning"), segment(1, 3, 30), segment(4, 5, 20), segment(4, 5, 20),
+    segment(5, 10, 60, "CommandExecution"), segment(6, 7, 10), counter(10, 40), counter(12, 40),
+    JSON.stringify({ type: "event_msg", timestamp: new Date((startedAt + 13) * 1000).toISOString(),
+      payload: { type: "stream_error" } }), segment(12, 15, 40), segment(15, 16, 50, "AgentMessage", "other"),
+    segment(17, 20, 30), counter(20, 130, 90)], { ...terminal, turnId: "turn" }, cost);
   assert.equal(result.firstTokenMs, 1250);
   assert.equal(result.totalTokens, 300); // cached input is already included
-  assert.equal(result.peakTokensPerSecond, 9);
-  assert.equal(result.minTokensPerSecond, 4);
-  assert.equal(result.averageTokensPerSecond, 130 / 30); // terminal tool/wait time stays in denominator
-  assert.equal(result.intervalCount, 2); // replay is not a zero-speed sample
+  assert.equal(result.peakTokensPerSecond, 20);
+  assert.equal(result.minTokensPerSecond, 10);
+  assert.equal(result.averageTokensPerSecond, 12.5);
+  assert.equal(result.intervalCount, 2);
+  assert.equal(result.streamingDurationKind, "text-intervals");
+  assert.equal(result.streamingDurationMs, 4000);
+  assert.equal(result.textOutputTokens, 50);
   assert.equal(result.cacheHitRate, 120 / 170 * 100);
+});
+
+test("turn reasoning recovers exact increments once and marks a gap as a lower bound", () => {
+  const lines = [];
+  const read = (calls, reported, latest) => {
+    const usage = { input_tokens: 100, output_tokens: 20, reasoning_output_tokens: 0,
+      output_tokens_details: { reasoning_tokens: latest } };
+    const totals = { input_tokens: calls * 100, output_tokens: calls * 20, reasoning_output_tokens: reported };
+    lines.push(JSON.stringify(calls === 2 ? { type: "event_msg", payload: { type: "token_count",
+      turn_id: "turn", info: { last_token_usage: usage, turn_token_usage: totals } } } :
+      { type: "token_usage_record", payload: { turn_id: "turn", usage, turn_token_usage: totals } }));
+    const value = summarizeTaskTelemetry(lines, { ...terminal, turnId: "turn" }, {});
+    assert.equal(value.totalTokens, calls * 120);
+    return [value.reasoningOutputTokens, value.reasoningPartial];
+  };
+  assert.deepEqual(read(1, 10, 10), [10, false]);
+  assert.deepEqual(read(2, 0, 7), [17, false]);
+  assert.deepEqual(read(2, 0, 7), [17, false]);
+  assert.deepEqual(read(4, undefined, 5), [17, true]);
+  assert.deepEqual(read(5, 44, 9), [44, false]);
 });
 
 test("cache hit rate weights every participating model by input tokens and never counts output", () => {
@@ -118,7 +151,7 @@ test("missing timestamps and incomplete scans never invent interval speeds", () 
   const result = summarizeTaskTelemetry([JSON.stringify(withoutTime)], terminal, cost);
   assert.equal(result.peakTokensPerSecond, null);
   assert.equal(result.minTokensPerSecond, null);
-  assert.equal(result.averageTokensPerSecond, 130 / 30);
+  assert.equal(result.averageTokensPerSecond, null);
   const partial = summarizeTaskTelemetry([counter(10, 130)], terminal, cost, true);
   assert.equal(partial.totalTokens, 300);
   assert.equal(partial.partial, true);
@@ -140,7 +173,7 @@ test("completed-task latency and numeric telemetry cross the public normalizatio
   const lines = [JSON.stringify({ type: "event_msg", timestamp: new Date(startedAt * 1000).toISOString(),
     payload: { type: "task_started", turn_id: "turn-1", started_at: startedAt } }),
     JSON.stringify({ type: "turn_context", payload: { model: "gpt-6.1-sol" } }),
-    counter(10, 40), counter(20, 130, 90),
+    counter(10, 40), segment(15, 20, 45, "AgentMessage", "turn-1"), counter(20, 130, 90),
     JSON.stringify({ type: "event_msg", timestamp: new Date((startedAt + 30) * 1000).toISOString(),
       payload: { type: "task_complete", turn_id: "turn-1", started_at: startedAt, completed_at: startedAt + 30,
         duration_ms: 30000, time_to_first_token_ms: 1250, last_agent_message: "private content" } })];

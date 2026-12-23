@@ -72,15 +72,35 @@ app.whenReady().then(async () => {
           if(motion&&(!between(closing)||layout()!==scrolled))throw Error("Table reflow on return "+[scrolled,layout()]);
           await wait(315);
           if(!modal.hidden||document.activeElement!==card||$(".workspace").inert)throw Error("Return "+closing);
+          owner.click();
+          await wait(420);
+          const table=$(".pricing-table"), pager=$(".vendor-pagination"), next=pager.lastElementChild;
+          const visible=[], counts=[], heights=new Set(), gaps=[];
+          do {
+            const rows=[...table.tBodies[0].rows].filter(row=>!row.hidden);
+            visible.push(...rows);
+            counts.push(rows.length);
+            heights.add(sheet.offsetHeight);
+            gaps.push(Math.round(pager.getBoundingClientRect().top-rows.at(-1).getBoundingClientRect().bottom));
+            if(table.parentElement.scrollHeight>table.parentElement.clientHeight+1 || table.parentElement.scrollWidth>table.parentElement.clientWidth+1)throw Error("Unexpected price table overflow");
+            if(next.disabled)break;
+            next.click();
+          } while(counts.length<=table.tBodies[0].rows.length);
+          const expected=[...table.tBodies[0].rows];
+          if(visible.length!==expected.length||visible.some((row,i)=>row!==expected[i])||heights.size!==1||
+            gaps.some(n=>n< -1||n>5)||language==="zh"&&expected.length===30&&counts.length>3)throw Error("Price pagination "+JSON.stringify({counts,gaps,heights:[...heights]}));
+          $("#vendorClose").click();await wait(430);
           const search=$("#pricingCatalogSummary input");
           search.value="gpt-6.3-astra";search.dispatchEvent(new Event("input"));
           const hit=$(".vendor-group");hit.click();await wait(90);
           if(!$(".pricing-table").textContent.includes("gpt-6.3-astra"))throw Error("Filtered result");
+          const tail=sheet.getBoundingClientRect().bottom-$(".pricing-table").getBoundingClientRect().bottom;
+          if($(".vendor-pagination")||tail<0||tail>16)throw Error("Filtered sheet bottom gap "+tail);
           document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));await wait(500);
           if(!modal.hidden||document.activeElement!==hit||!search.value||getComputedStyle(search).userSelect!=="text")throw Error("Interrupted return");
           openConnectionStatus();
           if(getComputedStyle($("#connectionStatusDone")).outlineStyle!=="none")throw Error("Automatic focus ring");
-          return {width:innerWidth,origin,middle,full,closing,initial,scrolled,language};
+          return {width:innerWidth,origin,middle,full,closing,initial,scrolled,language,counts,gaps};
         })()`));
         if(errors.length)throw Error(errors.join(", "));
         continue;

@@ -21,7 +21,7 @@
 }
 .explorer-controls input[type="search"] { flex: 1 1 220px; min-width: 150px; }
 .explorer-controls select { min-width: 144px; }
-.explorer-controls output, .explorer-summary, .vendor-ttl, #aboutIndex, #costScanProgress {
+.explorer-controls output, .explorer-summary, #aboutIndex, #costScanProgress {
   color: var(--muted);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
@@ -221,12 +221,11 @@
 }
 .vendor-dialog {
   position: relative; overflow: clip; display: flex; flex-direction: column;
-  width: var(--sheet-width); max-height: 100%; min-height: 0;
+  width: var(--sheet-width); max-height: min(100%, 672px); min-height: 0;
   border-radius: 18px; border: 1px solid var(--glass-border);
   background: linear-gradient(145deg,rgb(255 255 255 / .92),color-mix(in srgb,var(--mist) 88%,transparent));
   backdrop-filter: blur(16px);
 }
-.vendor-dialog:has(.vendor-pagination) { height: min(100%, 672px); }
 .vendor-heading, #vendorPrices { width: calc(var(--sheet-width) - 2px); }
 .vendor-heading {
   display: flex; align-items: center; gap: 12px; padding: 15px 18px; flex: none;
@@ -235,20 +234,34 @@
 #vendorTitle { display: flex; align-items: center; gap: 12px; font-size: 18px; }
 .vendor-heading :is(#vendorTotal,.price-unit) { color: var(--muted); font-size: 13px; }
 .vendor-heading .price-unit { margin-left: auto; }
-#vendorPrices { min-height: 0; flex: 1; display: flex; flex-direction: column; padding-inline: 16px; }
-.vendor-ttl { padding: 7px 9px 0; }
+#vendorPrices { min-height: 0; flex: 0 1 auto; display: flex; flex-direction: column; padding-inline: 16px; }
+.vendor-ttl { font-size: 11.5px; font-weight: 450; color: var(--muted); white-space: nowrap; }
 #vendorPrices .table-scroll {
-  border: none; border-radius: 0; overflow: auto; min-height: 0;
-  scrollbar-gutter: stable;
+  border: none; border-radius: 0; overflow: auto; min-height: 0; flex: 0 1 auto;
   scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
-#vendorPrices .pricing-table { border-collapse: separate; border-spacing: 0; }
-#vendorPrices .pricing-table th { background: linear-gradient(165deg, #fffffff0, var(--mist)); z-index: 1; }
+#vendorPrices .table-scroll:has(+ .vendor-pagination) { margin-bottom: 0; }
+#vendorPrices .pricing-table {
+  border-collapse: separate; border-spacing: 0; table-layout: fixed;
+  min-width: 760px;
+}
+#vendorPrices .pricing-table thead {
+  position: sticky; top: 0; z-index: 1;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--mist) 62%, white), var(--mist));
+}
+#vendorPrices .pricing-table th {
+  position: static; background: transparent; color: var(--muted);
+  padding-block: 10px; white-space: normal; text-wrap: balance;
+}
+#vendorPrices .pricing-table th:first-child { width: 30%; }
+#vendorPrices .pricing-table th:last-child { width: 11%; }
+#vendorPrices .pricing-table :is(th,td):last-child { text-align: center; }
 #vendorPrices .pricing-table td { padding-block: 10px; }
+#vendorPrices .pricing-table tbody tr:last-child td { border-bottom: 1px solid transparent; }
 .vendor-pagination {
   display: flex; flex: none; justify-content: center; gap: 12px; align-items: center;
-  margin-top: auto; padding: 10px 0; border-top: 1px solid var(--line);
+  padding: 9px 0 10px;
   font-variant-numeric: tabular-nums;
 }
 .vendor-pagination output { min-width: 62px; text-align: center; }
@@ -261,7 +274,6 @@
   #vendorClose { margin-left: auto; }
 }
 .pricing-table :is(th, td):not(:first-child) { text-align: right; }
-.pricing-table td:first-child { width: 35%; }
 .pricing-table .tier-rule { display: block; color: var(--muted); font-weight: 450; font-size: 12px; }
 .pricing-table .no-rate { color: var(--faint); }
 .pricing-table td, .pricing-table th { padding-inline: 9px; }

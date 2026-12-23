@@ -1,10 +1,10 @@
 # GPT-Shirotide / GPT-白汐
 
-[简体中文](README.md) · [Download 2.2.0 stable](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.2.0)
+[简体中文](README.md) · [Download 2.2.1 stable](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.2.1)
 
 **GPT-Shirotide** is a Windows x64 Electron workspace and white-dragon desktop companion for Codex quotas, tasks, token usage and API-equivalent costs.
 
-**2.2.0 stable** adds a searchable vendor price catalog, a provider ledger synced from local logs, six color themes and in-app release notes.
+**2.2.1 stable** improves pagination and spacing in model price tables. Cache write durations appear in the column headings, and the window stays the same height across pages.
 
 ### Running app screenshots
 
@@ -39,13 +39,13 @@ The provider ledger reads local usage logs. Open a model card to see subscriptio
 
 ### Installation
 
-1. Open [Release v2.2.0](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.2.0).
-2. Install `gpt-shirotide-2.2.0-setup-x64.exe`, or run `gpt-shirotide-2.2.0-portable-x64.exe` directly. Install to a dedicated directory, never a directory containing source code or personal files.
+1. Open [Release v2.2.1](https://github.com/Nahida728/gpt-quota-pet-Shirotide/releases/tag/v2.2.1).
+2. Install `gpt-shirotide-2.2.1-setup-x64.exe`, or run `gpt-shirotide-2.2.1-portable-x64.exe` directly. Install to a dedicated directory, never a directory containing source code or personal files.
 3. Install the official Codex Windows client and sign in. No API Key entry is required here.
 4. Use the fixed 1200 × 800 DIP workspace, reduced only for smaller work areas. Drag its title space; configure pinning and close-to-tray behavior in Settings.
 5. Upload or drop a background, adjust framing, opacity and blur, then apply to save.
 
-Compare downloads against `SHA256SUMS-v2.2.0.txt` using `Get-FileHash -Algorithm SHA256`. Windows x64 and network access to OpenAI are required. API-key mode usually does not supply subscription quotas. An absent independent Reserve bucket stays unavailable.
+Compare downloads against `SHA256SUMS-v2.2.1.txt` using `Get-FileHash -Algorithm SHA256`. Windows x64 and network access to OpenAI are required. API-key mode usually does not supply subscription quotas. An absent independent Reserve bucket stays unavailable.
 
 ### Reading the numbers
 

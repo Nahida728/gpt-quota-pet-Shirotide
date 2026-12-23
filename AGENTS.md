@@ -1301,6 +1301,10 @@ than assuming a launch replaced an older single-instance process.
   animate only its clip and translation. Resizing the scrollport made sticky
   rows and scrollbar gutters jump. The decorative Anthropic stamp belongs
   only on that manufacturer's card, never in its search key or price table.
+  Measure full rows at the real sheet width before opening. Fit short results
+  to content and balance longer pages by height, keeping the pager stationary.
+  A fixed row count paired with a fixed sheet height left a large blank band
+  for flat prices and clipped tiered prices. Keep cache durations by their columns.
 - Keep glass controls stationary. Refract only the backdrop at the rim; press
   distortion and the damped wave originate at the pointer, never a whole-box
   scale or a travelling highlight. Stop on hide/blur and honor reduced motion.

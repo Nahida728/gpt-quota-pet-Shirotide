@@ -133,13 +133,16 @@
     priceIncomplete: row => !row.pending && (!Number.isFinite(row.cachedInput) || !Number.isFinite(row.cacheWrite))
   };
 
-  function priceTable(rows, t) {
+  function priceTable(rows, t, ttl) {
     const scroll = node("div", "table-scroll");
     const table = node("table", "pricing-table");
     table.setAttribute("aria-labelledby", "vendorTitle");
+    if (ttl) table.setAttribute("aria-description", t("writeTtl", { ttl: ttl.join(" / ") }));
     const header = table.createTHead().insertRow();
     for (const key of ["pricingModel", "priceInput", "priceRead", "priceShort", "priceLong", "modelCostOutput", "pricingSource"]) {
       const title = node("th", "", t(key)); title.scope = "col"; header.append(title);
+      const duration = key === "priceShort" ? ttl?.[0] : key === "priceLong" ? ttl?.[1] : null;
+      if (duration) title.append(" ", node("small", "vendor-ttl", duration));
     }
     const body = table.createTBody();
     for (const row of rows) {
@@ -172,34 +175,80 @@
       } else link.textContent = "—";
     }
     scroll.append(table);
-    const content = document.createDocumentFragment();
-    content.append(scroll);
-    const size = 8;
-    if (rows.length > size) {
-      const pages = Math.ceil(rows.length / size);
-      const nav = node("div", "vendor-pagination");
-      const pageStatus = node("output");
-      let index = 0;
-      function go(page) {
-        index = page;
-        for (const [i, row] of [...body.rows].entries()) row.hidden = Math.floor(i / size) !== page;
-        pageStatus.textContent = (page + 1) + " / " + pages;
-        prev.disabled = page === 0; next.disabled = page === pages - 1;
-        scroll.scrollTop = 0;
+    return scroll;
+  }
+
+  // Minimize the number of pages first. Among equal page counts, balance
+  // their measured heights so a short tail doesn't leave a mostly empty page.
+  function pricePages(heights, limit) {
+    const n = heights.length;
+    const best = new Array(n + 1);
+    best[n] = { count: 0, cost: 0 };
+    for (let start = n - 1; start >= 0; start--) {
+      let height = 0;
+      for (let end = start + 1; end <= n; end++) {
+        height += heights[end - 1];
+        if (height > limit && end > start + 1) break;
+        const count = 1 + best[end].count;
+        const cost = height * height + best[end].cost;
+        if (!best[start] || count < best[start].count ||
+            (count === best[start].count && cost <= best[start].cost)) {
+          best[start] = { count, cost, start, end, height };
+        }
       }
-      function arrow(key, delta) {
-        const button = command("", () => go(index + delta), "glass-button icon-button");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("aria-hidden", "true"); svg.setAttribute("viewBox", "0 0 24 24");
-        const use = document.createElementNS(svg.namespaceURI, "use");
-        use.setAttribute("href", "#icon-chevron"); svg.append(use); button.append(svg);
-        button.title = t(key); button.setAttribute("aria-label", t(key));
-        return button;
-      }
-      const prev = arrow("pricePrev", -1), next = arrow("priceNext", 1);
-      nav.append(prev, pageStatus, next); go(0); content.append(nav);
     }
-    return content;
+    const pages = [];
+    for (let i = 0; i < n; i = best[i].end) pages.push(best[i]);
+    return pages;
+  }
+
+  function paginatePrices(scroll, t) {
+    const table = scroll.querySelector("table");
+    const rows = [...table.tBodies[0].rows];
+    const nav = node("div", "vendor-pagination");
+    const status = node("output");
+    let pages, index = 0;
+    function go(page) {
+      index = page;
+      const { start, end } = pages[page];
+      rows.forEach((row, i) => { row.hidden = i < start || i >= end; });
+      status.textContent = (page + 1) + " / " + pages.length;
+      prev.disabled = page === 0; next.disabled = page === pages.length - 1;
+      scroll.scrollTop = 0;
+    }
+    function arrow(key, delta) {
+      const button = command("", () => go(index + delta), "glass-button icon-button");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("aria-hidden", "true"); svg.setAttribute("viewBox", "0 0 24 24");
+      const use = document.createElementNS(svg.namespaceURI, "use");
+      use.setAttribute("href", "#icon-chevron"); svg.append(use); button.append(svg);
+      button.title = t(key); button.setAttribute("aria-label", t(key));
+      return button;
+    }
+    const prev = arrow("pricePrev", -1), next = arrow("priceNext", 1);
+    nav.append(prev, status, next);
+    function fit() {
+      const anchor = pages?.[index]?.start ?? 0;
+      nav.remove();
+      scroll.style.height = "";
+      table.style.height = "";
+      rows.forEach(row => { row.hidden = false; });
+      pages = null;
+      if (rows.length < 2 || scroll.scrollHeight <= scroll.clientHeight) return;
+      // Measure only once the modal is visible, including the real header,
+      // pager, scrollbar and any wrapped tier explanations.
+      scroll.after(nav);
+      const head = table.tHead.getBoundingClientRect().height;
+      const bar = scroll.offsetHeight - scroll.clientHeight;
+      const heights = rows.map(row => row.getBoundingClientRect().height);
+      pages = pricePages(heights, scroll.clientHeight - head - 1);
+      const tallest = Math.max(...pages.map(page => page.height));
+      scroll.style.height = Math.ceil(head + tallest + bar) + "px";
+      table.style.height = "100%";
+      go(pages.findIndex(page => page.end > anchor));
+    }
+    fit();
+    return fit;
   }
 
   function anthropicStamp(t) {
@@ -221,7 +270,7 @@
     const dialog = modal.querySelector(".vendor-dialog");
     const dismiss = get("vendorClose");
     const prices = get("vendorPrices");
-    let source, motion = [];
+    let source, refit, motion = [];
 
     function reveal() {
       if (matchMedia("(prefers-reduced-motion: reduce)").matches || !source.isConnected) return;
@@ -257,12 +306,14 @@
       source = card;
       get("vendorTitle").replaceChildren(brandIcon(name), name);
       get("vendorTotal").textContent = t("modelResults", { count: rows.length });
-      const ttl = name === "OpenAI" ? "30 min / 12 h" : ["Anthropic", "Kimi"].includes(name) ? "5 min / 1 h" : null;
-      prices.replaceChildren(priceTable(rows, t));
-      if (ttl && rows.some(row => Number.isFinite(row.cacheWriteLong))) {
-        prices.prepend(node("p", "vendor-ttl", t("writeTtl", { ttl })));
-      }
-      open(modal, dismiss, reveal);
+      const ttl = name === "OpenAI" ? ["30 min", "12 h"] : ["Anthropic", "Kimi"].includes(name) ? ["5 min", "1 h"] : null;
+      const scroll = priceTable(rows, t, rows.some(row => Number.isFinite(row.cacheWriteLong)) ? ttl : null);
+      prices.replaceChildren(scroll);
+      open(modal, dismiss, () => {
+        refit = paginatePrices(scroll, t);
+        global.addEventListener("resize", refit);
+        reveal();
+      });
     };
     closeVendor = () => close(modal, source, {
       onExit(finish) {
@@ -275,6 +326,8 @@
         motion[0].finished.then(finish, finish);
       },
       onHidden() {
+        global.removeEventListener("resize", refit);
+        refit = null;
         for (const animation of motion) animation.cancel();
         motion = [];
         dialog.querySelector(".vendor-preview")?.remove();
